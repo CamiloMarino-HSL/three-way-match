@@ -125,7 +125,7 @@ function renderOrder() {
     const codes = new Set(l.findings.map((f) => f.code));
     const prices = [...new Set(l.charges.map((c) => c.unitPrice.toFixed(2)))].join(' / ');
     return '<tr><td>' + esc(l.description) + '<small>' + esc(l.sku || '') + '</small></td>' +
-      '<td class="n">' + l.qty + '<small>' + money(l.unitPrice) + '</small></td>' +
+      '<td class="n">' + l.qty + '<small>&times; ' + money(l.unitPrice) + ' EUR</small></td>' +
       '<td class="n' + (codes.has('OVER_DELIVERED') ? ' odd' : '') + '">' + l.delivered + '</td>' +
       '<td class="n' + (codes.has('OVER_INVOICED') ? ' bad' : '') + '">' + l.invoiced + '<small' + (codes.has('PRICE_OVER') ? ' style="color:var(--err);font-weight:600"' : '') + '>' + (prices ? '&times; ' + prices + ' EUR' : '&ndash;') + '</small></td>' +
       '<td class="n">' + money(l.invoicedAmount) + '</td><td class="n">' + money(l.payable) + '</td><td class="n' + (l.disputed ? ' bad' : '') + '">' + (l.disputed ? money(l.disputed) : '&ndash;') + '</td></tr>';
