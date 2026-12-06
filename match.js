@@ -1,10 +1,12 @@
 // three-way-match: reconcile purchase orders, delivery notes and supplier invoices.
-// Pure functions, no dependencies. Amounts are net (before VAT).
+// Pure functions, no dependencies. Amounts exclude VAT.
 (function (root) {
   'use strict';
-  const round2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
+  const round2 = (n) => { n = Number(n); return Math.sign(n) * Math.round((Math.abs(n) + Number.EPSILON) * 100) / 100; };
+  const q6 = (n) => Math.round(Number(n) * 1e6) / 1e6; // quantities keep more decimals than money
   const key = (s) => String(s ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-  const tokens = (s) => new Set(String(s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^a-z0-9]+/).filter((t) => t.length > 1));
+  // Words of a description, without accents. Single characters count only when they are digits (sizes).
+  const tokens = (s) => new Set(String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').split(/[^a-z0-9]+/).filter((t) => t.length > 1 || /\d/.test(t)));
 
   // Share of words two descriptions have in common (Jaccard index, 0 to 1).
   function similarity(a, b) {
@@ -16,64 +18,85 @@
   }
 
   // Find the order line a document line refers to: by SKU first, then by description.
-  function findLine(orderLines, line, minSimilarity = 0.5) {
+  // When the same SKU is on the order twice, prefer the line with the same price, then one with open quantity.
+  function findLine(orderLines, line, minSimilarity = 0.5, openQty) {
+    if (!line) return null;
     if (line.sku) {
-      const k = key(line.sku), i = orderLines.findIndex((l) => l.sku && key(l.sku) === k);
-      if (i >= 0) return { index: i, by: 'sku' };
+      const k = key(line.sku);
+      let hits = orderLines.map((l, i) => i).filter((i) => orderLines[i].sku && key(orderLines[i].sku) === k);
+      if (hits.length) {
+        if (hits.length > 1 && line.unitPrice != null) {
+          const same = hits.filter((i) => Number(orderLines[i].unitPrice) === Number(line.unitPrice));
+          if (same.length) hits = same;
+        }
+        if (hits.length > 1 && openQty) {
+          const open = hits.filter((i) => openQty(orderLines[i]) > 0);
+          if (open.length) hits = open;
+        }
+        return { index: hits[0], by: 'sku' };
+      }
     }
     let best = -1, score = 0;
-    orderLines.forEach((l, i) => { const s = similarity(l.description, line.description); if (s > score) { score = s; best = i; } });
-    return score >= minSimilarity ? { index: best, by: 'description', score } : null;
+    orderLines.forEach((l, i) => {
+      if (line.sku && l.sku) return; // both have a SKU and they differ: not the same product
+      const s = similarity(l.description, line.description);
+      if (s > score) { score = s; best = i; }
+    });
+    return score > minSimilarity ? { index: best, by: 'description', score } : null;
   }
 
   // Find the order a delivery note or invoice belongs to: by reference, else same supplier and most lines in common.
   function linkToOrder(doc, orders) {
-    if (doc.poNumber) {
+    if (doc.poNumber != null && String(doc.poNumber).trim() !== '') {
       const k = key(doc.poNumber), po = orders.find((p) => key(p.number) === k);
-      if (po) return { po, by: 'reference' };
+      return po ? { po, by: 'reference' } : null; // an order number we do not know is never guessed
     }
-    let best = null, bestN = 0;
+    let best = null, bestN = 0, tie = false;
     orders.filter((p) => doc.supplierTaxId && key(p.supplierTaxId) === key(doc.supplierTaxId)).forEach((p) => {
-      const n = (doc.lines || []).filter((l) => findLine(p.lines, l)).length;
-      if (n > bestN) { bestN = n; best = p; }
+      const n = (doc.lines || []).filter((l) => findLine(p.lines || [], l)).length;
+      if (n > bestN) { bestN = n; best = p; tie = false; } else if (n === bestN && n > 0) tie = true;
     });
-    return best && bestN * 2 >= (doc.lines || []).length ? { po: best, by: 'lines' } : null;
+    // Two orders that fit equally well are not guessed either.
+    return best && !tie && bestN * 2 >= (doc.lines || []).length ? { po: best, by: 'lines' } : null;
   }
 
   function reconcile(data, opts = {}) {
-    const priceTol = (opts.priceTolerancePct ?? 1) / 100, qtyTol = opts.qtyTolerance ?? 0;
+    data = data || {};
+    const priceTol = Math.max(0, Number(opts.priceTolerancePct ?? 1) || 0) / 100, qtyTol = Math.max(0, Number(opts.qtyTolerance ?? 0) || 0);
     const orders = data.purchaseOrders || [];
     const results = orders.map((po) => ({
       po, deliveries: [], invoices: [], findings: [], status: 'open',
-      lines: po.lines.map((l) => ({ ...l, delivered: 0, invoiced: 0, invoicedAmount: 0, charges: [], findings: [] })),
+      lines: (po.lines || []).map((l) => ({ ...l, qty: Number(l.qty) || 0, unitPrice: Number(l.unitPrice) || 0, delivered: 0, invoiced: 0, invoicedAmount: 0, charges: [], findings: [] })),
       invoicedTotal: 0, payable: 0, disputed: 0, accrual: 0
     }));
-    const byNumber = new Map(results.map((r) => [r.po.number, r]));
+    const byOrder = new Map(results.map((r) => [r.po, r]));
     const unlinked = [];
 
     for (const [kind, docs] of [['delivery', data.deliveryNotes || []], ['invoice', data.invoices || []]]) {
       for (const doc of docs) {
         const link = linkToOrder(doc, orders);
-        if (!link) { unlinked.push({ kind, doc, amount: round2((doc.lines || []).reduce((a, l) => a + l.qty * (l.unitPrice || 0), 0)) }); continue; }
-        const r = byNumber.get(link.po.number);
+        if (!link) { unlinked.push({ kind, doc, amount: round2((doc.lines || []).reduce((a, l) => a + (Number(l.qty) || 0) * (Number(l.unitPrice) || 0), 0)) }); continue; }
+        const r = byOrder.get(link.po);
         (kind === 'delivery' ? r.deliveries : r.invoices).push({ doc, linkedBy: link.by });
         if (link.by === 'lines') r.findings.push({ code: 'LINKED_BY_LINES', level: 'info', message: (kind === 'delivery' ? 'Delivery note ' : 'Invoice ') + doc.number + ' quotes no order number: linked by supplier and matching lines' });
         for (const line of doc.lines || []) {
-          const m = findLine(r.po.lines, line), qty = Number(line.qty);
+          const qty = Number(line.qty) || 0, price = Number(line.unitPrice) || 0;
+          const m = findLine(r.lines, line, 0.5, (l) => l.qty - (kind === 'delivery' ? l.delivered : l.invoiced));
           if (!m) {
+            const what = '"' + (line.description || line.sku || 'unnamed line') + '"';
             if (kind === 'invoice') {
-              const amount = round2(qty * line.unitPrice);
+              const amount = round2(qty * price);
               r.invoicedTotal = round2(r.invoicedTotal + amount); r.disputed = round2(r.disputed + amount);
-              r.findings.push({ code: 'NOT_ORDERED', level: 'error', amount, message: 'Invoice ' + doc.number + ' bills "' + line.description + '" (' + amount.toFixed(2) + '), which is not on the order' });
-            } else r.findings.push({ code: 'DELIVERED_NOT_ORDERED', level: 'warn', message: 'Delivery note ' + doc.number + ' includes "' + line.description + '" x ' + qty + ', which is not on the order' });
+              r.findings.push({ code: 'NOT_ORDERED', level: 'error', amount, message: 'Invoice ' + doc.number + ' bills ' + what + ' (' + amount.toFixed(2) + '), which is not on the order' });
+            } else r.findings.push({ code: 'DELIVERED_NOT_ORDERED', level: 'warn', message: 'Delivery note ' + doc.number + ' includes ' + what + ' x ' + qty + ', which is not on the order' });
             continue;
           }
           const L = r.lines[m.index];
-          if (kind === 'delivery') L.delivered = round2(L.delivered + qty);
+          if (kind === 'delivery') L.delivered = q6(L.delivered + qty);
           else {
-            L.invoiced = round2(L.invoiced + qty);
-            L.invoicedAmount = round2(L.invoicedAmount + qty * line.unitPrice);
-            L.charges.push({ invoice: doc.number, qty, unitPrice: Number(line.unitPrice) });
+            L.invoiced = q6(L.invoiced + qty);
+            L.invoicedAmount = round2(L.invoicedAmount + qty * price);
+            L.charges.push({ invoice: doc.number, qty, unitPrice: price });
           }
         }
       }
@@ -83,24 +106,33 @@
       for (const L of r.lines) {
         const add = (code, level, message, amount) => L.findings.push({ code, level, message, amount });
         if (L.delivered > L.qty + qtyTol) add('OVER_DELIVERED', 'warn', 'Delivered ' + L.delivered + ', ordered ' + L.qty);
-        const overQty = L.invoiced > L.delivered + qtyTol;
-        if (overQty) add('OVER_INVOICED', 'error', 'Invoiced ' + L.invoiced + ' but only ' + L.delivered + ' delivered');
-        let overPrice = false;
+
+        // We pay what was delivered, at no more than the agreed price. Each invoice line is taken in turn:
+        // it uses up delivered quantity that earlier invoices have not used, and a credit note gives it back.
+        const isOver = (c) => c.unitPrice - L.unitPrice > L.unitPrice * priceTol + 1e-9;
+        let room = L.delivered + qtyTol, pay = 0;
+        for (const c of L.charges) {
+          const q = c.qty < 0 ? c.qty : Math.min(c.qty, Math.max(room, 0));
+          room -= q;
+          pay += q * (isOver(c) ? L.unitPrice : c.unitPrice);
+        }
+        L.payable = round2(pay);
+        L.disputed = round2(L.invoicedAmount - L.payable);
+
+        const first = L.findings.length;
+        if (L.invoiced > L.delivered + qtyTol) add('OVER_INVOICED', 'error', 'Invoiced ' + L.invoiced + ' but only ' + L.delivered + ' delivered');
         for (const c of L.charges) {
           const diff = c.unitPrice - L.unitPrice;
-          if (diff > L.unitPrice * priceTol + 1e-9) {
-            overPrice = true;
-            add('PRICE_OVER', 'error', 'Invoice ' + c.invoice + ' charges ' + c.unitPrice.toFixed(2) + ' per unit, the order says ' + Number(L.unitPrice).toFixed(2) + ' (+' + (diff / L.unitPrice * 100).toFixed(1) + '%)');
-          } else if (-diff > L.unitPrice * priceTol + 1e-9) add('PRICE_UNDER', 'info', 'Invoice ' + c.invoice + ' charges ' + c.unitPrice.toFixed(2) + ' per unit, below the ordered ' + Number(L.unitPrice).toFixed(2));
+          const pct = L.unitPrice > 0 ? ' (+' + (diff / L.unitPrice * 100).toFixed(1) + '%)' : '';
+          // A price above the order is a difference only while money is still disputed (not after a credit note).
+          if (isOver(c)) add('PRICE_OVER', L.disputed > 0 ? 'error' : 'info', 'Invoice ' + c.invoice + ' charges ' + c.unitPrice.toFixed(2) + ' per unit, the order says ' + L.unitPrice.toFixed(2) + pct);
+          else if (-diff > L.unitPrice * priceTol + 1e-9) add('PRICE_UNDER', 'info', 'Invoice ' + c.invoice + ' charges ' + c.unitPrice.toFixed(2) + ' per unit, below the ordered ' + L.unitPrice.toFixed(2));
         }
-        // We pay what was delivered, at no more than the agreed price.
-        const agreed = round2(Math.min(L.invoiced, L.delivered) * L.unitPrice);
-        L.payable = overQty || overPrice ? Math.min(L.invoicedAmount, agreed) : L.invoicedAmount;
-        L.disputed = round2(L.invoicedAmount - L.payable);
-        const f = L.findings.find((x) => x.level === 'error'); if (f) f.amount = L.disputed;
+        // The disputed amount of a line is shown once, on its first difference.
+        const f = L.findings.slice(first).find((x) => x.level === 'error'); if (f && L.disputed > 0) f.amount = L.disputed;
         if (L.delivered < L.qty && (r.deliveries.length || r.invoices.length)) add('PARTIAL', 'info', L.delivered + ' of ' + L.qty + ' delivered so far');
         L.accrual = L.delivered > L.invoiced ? round2((L.delivered - L.invoiced) * L.unitPrice) : 0;
-        if (L.accrual) add('NOT_INVOICED_YET', 'info', (round2(L.delivered - L.invoiced)) + ' delivered but not invoiced yet (' + L.accrual.toFixed(2) + ' to accrue)');
+        if (L.accrual) add('NOT_INVOICED_YET', 'info', q6(L.delivered - L.invoiced) + ' delivered but not invoiced yet (' + L.accrual.toFixed(2) + ' to accrue)');
         r.invoicedTotal = round2(r.invoicedTotal + L.invoicedAmount);
         r.payable = round2(r.payable + L.payable);
         r.disputed = round2(r.disputed + L.disputed);
@@ -112,10 +144,10 @@
         : !r.invoices.length ? (r.deliveries.length ? 'awaiting-invoice' : 'open') : complete ? 'pay' : 'pay-open';
     }
     const sum = (f) => round2(results.reduce((a, r) => a + r[f], 0));
+    const unlinkedInvoices = round2(unlinked.filter((u) => u.kind === 'invoice').reduce((a, u) => a + u.amount, 0));
     return {
       orders: results, unlinked,
-      totals: { invoiced: round2(sum('invoicedTotal') + unlinked.filter((u) => u.kind === 'invoice').reduce((a, u) => a + u.amount, 0)), payable: sum('payable'), disputed: sum('disputed'), accrual: sum('accrual'),
-        unlinkedInvoices: round2(unlinked.filter((u) => u.kind === 'invoice').reduce((a, u) => a + u.amount, 0)) }
+      totals: { invoiced: round2(sum('invoicedTotal') + unlinkedInvoices), payable: sum('payable'), disputed: sum('disputed'), accrual: sum('accrual'), unlinkedInvoices }
     };
   }
 
@@ -123,11 +155,11 @@
   function disputeNote(r) {
     const lines = [];
     r.findings.filter((f) => f.level === 'error').forEach((f) => lines.push('- ' + f.message + '.'));
-    r.lines.forEach((l) => l.findings.filter((f) => f.level === 'error').forEach((f) => lines.push('- ' + (l.sku ? l.sku + ' ' : '') + l.description + ': ' + f.message + '.')));
+    r.lines.forEach((l) => l.findings.filter((f) => f.level === 'error').forEach((f) => lines.push('- ' + (l.sku ? l.sku + ' ' : '') + (l.description || '') + ': ' + f.message + '.')));
     if (!lines.length) return '';
     return ['Subject: Order ' + r.po.number + ' - invoice ' + r.invoices.map((i) => i.doc.number).join(', ') + ' on hold', '', 'Hello,', '',
       'We have checked your invoice against our order ' + r.po.number + ' and the delivery notes we signed. We found the following differences:', '', ...lines, '',
-      'Amount invoiced: ' + r.invoicedTotal.toFixed(2) + ' EUR. Amount we can approve: ' + r.payable.toFixed(2) + ' EUR. Difference: ' + r.disputed.toFixed(2) + ' EUR (net, before VAT).', '',
+      'Amount invoiced: ' + r.invoicedTotal.toFixed(2) + ' EUR. Amount we can approve: ' + r.payable.toFixed(2) + ' EUR. Difference: ' + r.disputed.toFixed(2) + ' EUR (excluding VAT).', '',
       'Please send a corrected invoice or a credit note for the difference, or tell us if we have missed a delivery.', '', 'Thank you.'].join('\n');
   }
 

@@ -20,7 +20,7 @@ t('PO-1004 payable, order still open', o('PO-1004').status === 'pay-open' && o('
 t('PO-1005 not ordered line', has(o('PO-1005'), 'NOT_ORDERED') && o('PO-1005').status === 'hold');
 t('PO-1005 over-delivered', has(o('PO-1005'), 'OVER_DELIVERED'));
 t('PO-1005 dispute is only the extra line', o('PO-1005').disputed === 35 && o('PO-1005').payable === 441);
-t('PO-1006 awaiting invoice with accrual', o('PO-1006').status === 'awaiting-invoice' && o('PO-1006').accrual === 67.2);
+t('PO-1006 awaiting invoice with accrual', o('PO-1006').status === 'awaiting-invoice' && o('PO-1006').accrual === 89.6);
 t('unlinked invoice', R.unlinked.length === 1 && R.unlinked[0].doc.number === 'SG-118' && R.unlinked[0].amount === 420);
 t('totals add up', M.round2(R.totals.payable + R.totals.disputed + R.totals.unlinkedInvoices) === R.totals.invoiced);
 t('totals disputed', R.totals.disputed === 129.4);
@@ -31,5 +31,20 @@ t('invoice before delivery is held', M.reconcile({ purchaseOrders: [{ number: 'P
 t('two invoices for the same delivery', M.reconcile({ purchaseOrders: [{ number: 'P', supplierTaxId: 'X', lines: [{ sku: 'A', description: 'a', qty: 2, unitPrice: 10 }] }], deliveryNotes: [{ number: 'D', poNumber: 'P', lines: [{ sku: 'A', qty: 2 }] }], invoices: [{ number: 'I1', poNumber: 'P', lines: [{ sku: 'A', qty: 2, unitPrice: 10 }] }, { number: 'I2', poNumber: 'P', lines: [{ sku: 'A', qty: 2, unitPrice: 10 }] }] }).orders[0].disputed === 20);
 t('dispute note mentions the amount', M.disputeNote(o('PO-1002')).includes('67.20') && M.disputeNote(o('PO-1001')) === '');
 t('empty input', M.reconcile({}).orders.length === 0);
+const one = (dn, inv, lines) => M.reconcile({ purchaseOrders: [{ number: 'P', supplierTaxId: 'X', lines: lines || [{ sku: 'A', description: 'a', qty: 100, unitPrice: 10 }] }], deliveryNotes: dn.map((q, i) => ({ number: 'D' + i, poNumber: 'P', lines: [{ sku: 'A', qty: q }] })), invoices: inv.map((c, i) => ({ number: 'I' + i, poNumber: 'P', lines: [{ sku: 'A', qty: c[0], unitPrice: c[1] }] })) }).orders[0];
+t('under-priced and over-invoiced pays delivered at invoice price', one([40], [[100, 9]]).payable === 360);
+t('mixed prices: only the expensive invoice is disputed', one([100], [[50, 8], [50, 12]]).payable === 900 && one([100], [[50, 8], [50, 12]]).disputed === 100);
+t('credit note and re-invoice clears the hold', one([100], [[100, 12], [-100, 12], [100, 10]]).status === 'pay');
+t('missing unit price is not NaN', !Number.isNaN(M.reconcile({ purchaseOrders: [{ number: 'P', supplierTaxId: 'X', lines: [{ sku: 'A', description: 'a', qty: 1, unitPrice: 10 }] }], invoices: [{ number: 'I', poNumber: 'P', lines: [{ description: 'Portes', qty: 1 }] }] }).totals.invoiced));
+const twin = { purchaseOrders: [1, 2].map((n) => ({ number: 'P' + n, supplierTaxId: 'X', lines: [{ sku: 'A', description: 'a', qty: 1, unitPrice: 10 }] })), invoices: [{ number: 'I', supplierTaxId: 'X', lines: [{ sku: 'A', qty: 1, unitPrice: 10 }] }] };
+t('two candidate orders: not guessed', M.reconcile(twin).unlinked.length === 1);
+t('unknown order number: not guessed', M.reconcile({ purchaseOrders: twin.purchaseOrders.slice(0, 1), invoices: [{ number: 'I', poNumber: 'PO-999', supplierTaxId: 'X', lines: [{ sku: 'A', qty: 1, unitPrice: 10 }] }] }).unlinked.length === 1);
+const dup = M.reconcile({ purchaseOrders: [{ number: 'P', supplierTaxId: 'X', lines: [{ sku: 'A', description: 'a', qty: 100, unitPrice: 10 }, { sku: 'A', description: 'a', qty: 50, unitPrice: 12 }] }], deliveryNotes: [{ number: 'D1', poNumber: 'P', lines: [{ sku: 'A', qty: 100 }] }, { number: 'D2', poNumber: 'P', lines: [{ sku: 'A', qty: 50 }] }], invoices: [{ number: 'I', poNumber: 'P', lines: [{ sku: 'A', qty: 100, unitPrice: 10 }, { sku: 'A', qty: 50, unitPrice: 12 }] }] }).orders[0];
+t('same SKU on two order lines', dup.status === 'pay' && dup.disputed === 0);
+t('different SKUs never match by description', M.findLine([{ sku: 'TOR-M8X50', description: 'Tornillo hexagonal M8x50 zincado' }], { sku: 'TOR-M8X40', description: 'Tornillo hexagonal M8x40 zincado' }) === null);
+t('sizes are part of the description', M.findLine([{ description: 'Guante talla 8' }], { description: 'Guante talla 9' }) === null);
+t('order quantity given as text', one([120], [], [{ sku: 'A', description: 'a', qty: '100', unitPrice: '10' }]).status === 'check');
+t('fractional quantities add up', one([0.125, 0.125], [], [{ sku: 'A', description: 'a', qty: 0.25, unitPrice: 100 }]).status === 'awaiting-invoice');
+t('order price zero', !JSON.stringify(one([1], [[1, 5]], [{ sku: 'A', description: 'a', qty: 1, unitPrice: 0 }])).includes('Infinity'));
 document.getElementById('out').textContent = out.join('\n') + '\n' + out.filter((x) => x.startsWith('FAIL')).length + ' failed of ' + out.length;
 </script>

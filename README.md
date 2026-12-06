@@ -6,16 +6,16 @@ Order, delivery note and invoice, reconciled before you pay.
 
 ![three-way-match screenshot](docs/screenshot.png)
 
-A supplier invoice should be paid for what was ordered, at the agreed price, and only for what actually arrived. Checking that by hand means opening three documents per invoice, so in practice it is done for the big ones and skipped for the rest. three-way-match does it for every order and tells accounts payable three things: what is safe to pay, what to dispute, and what has arrived but has not been invoiced yet.
+A supplier invoice should be paid for what was ordered, at the agreed price, and only for what actually arrived. Checking that by hand means opening three documents per invoice, so in practice it is done for the big ones and skipped for the rest. three-way-match does it for every order and tells accounts payable three things: what can be approved, what to dispute, and what has arrived but has not been invoiced yet.
 
 ## What it finds
 
 | Finding | Meaning | Effect |
 |---|---|---|
 | Over-invoiced | More units invoiced than delivered | Hold; the difference is disputed |
-| Price over | Unit price above the order, beyond the tolerance | Hold; the difference is disputed |
+| Price above order | Unit price above the order, beyond the tolerance | Hold; the difference is disputed |
 | Not ordered | An invoice line that is not on the order | Hold; the whole line is disputed |
-| No order found | An invoice that matches no order | Listed apart, to be confirmed by a person |
+| No order found | An invoice that matches no order | Listed separately for manual review |
 | Over-delivered | More units delivered than ordered | Check before paying |
 | Partial delivery | Fewer units delivered than ordered so far | Note; the order stays open |
 | Not invoiced yet | Delivered but not invoiced | Note, with the amount to accrue |
@@ -25,17 +25,17 @@ For each order on hold it drafts a plain-text note to the supplier with the diff
 ## How documents are matched
 
 1. A delivery note or invoice is linked to its order by the order number it quotes, ignoring case, spaces and punctuation.
-2. If it quotes none, it is linked to the order of the same supplier that shares at least half of its lines, and the result says so.
-3. Lines are matched by SKU. Without a SKU they are matched by description, when at least half of the words coincide.
+2. If it quotes none, it is linked to the order with the same supplier tax ID that matches the most of the document's lines, provided at least half match and no other order fits equally well. The result says so. A document that quotes an order number we do not have is never guessed: it is listed for manual review.
+3. Lines are matched by SKU. Without a matching SKU they are matched by description, when the shared words are more than half of all distinct words in the two descriptions.
 4. Several delivery notes and several invoices for one order are added up.
 
 The rule for money is deliberately simple: we pay what was delivered, at no more than the agreed price. A price below the order is accepted and noted.
 
 ## Try it
 
-Open the live demo, or clone the repository and open `index.html`. There is nothing to install and no build step. The sample has six orders: one that matches, one invoiced for 60 boxes that never arrived, one with a price increase, one delivered in two parts and invoiced without an order number, one with an extra charge, one waiting for its invoice, and an invoice nobody ordered.
+Open the live demo, or clone the repository and open `index.html`. There is nothing to install and no build step. The sample has six orders: one that matches, one invoiced for 60 boxes that never arrived, one with a price increase, one delivered in two parts and invoiced without an order number, one with an extra charge and one waiting for its invoice. There is also an invoice that matches no order.
 
-Change the price tolerance to see which differences stop mattering. "Load your JSON" reads a file with the same shape as `sample-data.js` (`purchaseOrders`, `deliveryNotes`, `invoices`). The file is read in the browser and is not uploaded.
+Change the price tolerance to see which price differences are no longer flagged. "Load your JSON" reads a file with the same shape as `sample-data.js` (`purchaseOrders`, `deliveryNotes`, `invoices`). The file is read in the browser and is not uploaded.
 
 ## Use the engine in your own pipeline
 
@@ -53,12 +53,12 @@ console.log(result.totals); // { invoiced, payable, disputed, accrual, unlinkedI
 
 ## Tests
 
-Open `test.html` in a browser: 26 checks on the engine and the sample data, ending with `0 failed of 26`. When opened from disk, `index.html#smoke` runs a scripted session and writes the result to the page title.
+Open `test.html` in a browser: 38 checks on the engine and the sample data, ending with `0 failed of 38`. When opened from disk, `index.html#smoke` runs a scripted session and writes the result to the page title.
 
 ## Limits
 
-- Amounts are net. VAT is not checked here; see [review-desk](https://github.com/CamiloMarino-HSL/review-desk) for checks on a single invoice.
-- It does not read documents. It starts from the extracted lines.
+- Amounts exclude VAT, which is not checked here; see [review-desk](https://github.com/CamiloMarino-HSL/review-desk) for checks on a single invoice.
+- It does not read PDFs or scans; it starts from line items already extracted.
 - Units of measure are not converted: 1 box and 200 pieces are different quantities.
 - The sample data is invented: suppliers, tax IDs, products and prices.
 

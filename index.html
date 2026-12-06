@@ -62,6 +62,8 @@ td small{display:block;color:var(--mute)}
 footer{max-width:1440px;margin:0 auto;padding:0 24px 28px;color:var(--mute);font-size:13px}
 footer a{color:var(--blue)}
 .err{margin:0 24px;padding:10px 14px;background:var(--errbg);color:var(--err);border-radius:8px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+label.btn:focus-within,button:focus-visible,.row:focus-visible{outline:3px solid var(--sky);outline-offset:1px}
 @media(max-width:900px){main{grid-template-columns:1fr}}
 </style>
 </head>
@@ -71,7 +73,7 @@ footer a{color:var(--blue)}
   <div><h1>three-way-match</h1><p>Order, delivery note and invoice, reconciled before you pay</p></div>
   <span class="sp"></span>
   <label class="tol" for="tol">Price tolerance % <input id="tol" type="number" min="0" max="50" step="0.5" value="1"></label>
-  <label class="btn" for="file">Load your JSON<input id="file" type="file" accept="application/json,.json" hidden></label>
+  <label class="btn" for="file">Load your JSON<input id="file" type="file" accept="application/json,.json" class="vh"></label>
   <button id="sample">Sample data</button>
   <button class="primary" id="export">Export differences (CSV)</button>
 </header>
@@ -81,7 +83,7 @@ footer a{color:var(--blue)}
   <section class="card"><h2>Purchase orders</h2><div id="list"></div></section>
   <section class="card detail" id="detail"></section>
 </main>
-<footer>Demo with synthetic data: suppliers, products and prices are invented. Amounts are net, before VAT. Everything runs in your browser and nothing is uploaded. Built by <a href="https://github.com/CamiloMarino-HSL/three-way-match">Hive Systems Labs</a>, MIT license.</footer>
+<footer>Demo with synthetic data: suppliers, tax IDs, products and prices are invented. Amounts exclude VAT. Everything runs in your browser and nothing is uploaded. Built by <a href="https://github.com/CamiloMarino-HSL/three-way-match">Hive Systems Labs</a>, MIT license.</footer>
 <script src="match.js"></script>
 <script src="sample-data.js"></script>
 <script>
@@ -92,23 +94,25 @@ const money = (n) => Number(n).toLocaleString('en-GB', { minimumFractionDigits: 
 const LABEL = { hold: 'Hold payment', check: 'Check delivery', pay: 'Pay in full', 'pay-open': 'Pay, order still open', 'awaiting-invoice': 'Awaiting invoice', open: 'Nothing received', unlinked: 'No order found' };
 const MARK = { hold: '!', check: '?', pay: '✓', 'pay-open': '✓', 'awaiting-invoice': '…', open: '…', unlinked: '?' };
 let data = SAMPLE, result, selected;
+// Documents with no order get an id that cannot collide with an order number or with each other.
+const uid = (u, i) => '#unlinked:' + u.kind + ':' + i;
 
 function run() {
-  const tol = Math.max(0, Number($('tol').value) || 0);
+  const tol = Math.min(50, Math.max(0, Number($('tol').value) || 0));
   result = M.reconcile(data, { priceTolerancePct: tol });
-  const ids = result.orders.map((r) => r.po.number).concat(result.unlinked.map((u) => 'U:' + u.doc.number));
+  const ids = result.orders.map((r) => r.po.number).concat(result.unlinked.map(uid));
   if (!ids.includes(selected)) selected = (result.orders.find((r) => r.status === 'hold') || result.orders[0] || {}).po?.number ?? ids[0];
   render();
 }
 
 function render() {
   const T = result.totals, held = result.orders.filter((r) => r.status === 'hold').length;
-  $('stats').innerHTML = [[result.orders.length, 'orders checked', ''], [money(T.invoiced), 'EUR invoiced', ''], [money(T.payable), 'EUR safe to pay', 'good'], [money(T.disputed), 'EUR to dispute on ' + held + ' order(s)', T.disputed ? 'bad' : ''], [money(T.unlinkedInvoices), 'EUR invoiced with no order', T.unlinkedInvoices ? 'bad' : ''], [money(T.accrual), 'EUR received, not invoiced yet', '']]
+  $('stats').innerHTML = [[result.orders.length, 'orders checked' + (result.unlinked.length ? ', plus ' + result.unlinked.length + ' document' + (result.unlinked.length > 1 ? 's' : '') + ' with no order' : ''), ''], [money(T.invoiced), 'EUR invoiced', ''], [money(T.payable), 'EUR approved (undisputed)', 'good'], [money(T.disputed), 'EUR to dispute on ' + held + (held === 1 ? ' order' : ' orders'), T.disputed ? 'bad' : ''], [money(T.unlinkedInvoices), 'EUR invoiced with no order', T.unlinkedInvoices ? 'bad' : ''], [money(T.accrual), 'EUR goods received, not invoiced (to accrue)', '']]
     .map(([b, s, c]) => '<div class="stat ' + c + '"><b>' + esc(b) + '</b><span>' + esc(s) + '</span></div>').join('');
   $('list').innerHTML = result.orders.map((r) => '<button class="row" data-id="' + esc(r.po.number) + '" aria-current="' + (r.po.number === selected) + '"><span class="hex ' + r.status + '">' + MARK[r.status] + '</span><span class="t"><b>' + esc(r.po.supplierName) + '</b><small>' + esc(r.po.number) + (r.disputed ? ' &middot; ' + money(r.disputed) + ' EUR disputed' : '') + '</small></span><span class="pill ' + r.status + '">' + LABEL[r.status] + '</span></button>').join('') +
-    result.unlinked.map((u) => '<button class="row" data-id="' + esc('U:' + u.doc.number) + '" aria-current="' + ('U:' + u.doc.number === selected) + '"><span class="hex unlinked">?</span><span class="t"><b>' + esc(u.doc.supplierName || u.doc.supplierTaxId || 'Unknown supplier') + '</b><small>' + (u.kind === 'invoice' ? 'Invoice ' : 'Delivery note ') + esc(u.doc.number) + '</small></span><span class="pill unlinked">No order found</span></button>').join('');
+    result.unlinked.map((u, i) => '<button class="row" data-id="' + esc(uid(u, i)) + '" aria-current="' + (uid(u, i) === selected) + '"><span class="hex unlinked">?</span><span class="t"><b>' + esc(u.doc.supplierName || u.doc.supplierTaxId || 'Unknown supplier') + '</b><small>' + (u.kind === 'invoice' ? 'Invoice ' : 'Delivery note ') + esc(u.doc.number) + '</small></span><span class="pill unlinked">No order found</span></button>').join('');
   if (!result.orders.length && !result.unlinked.length) { $('detail').innerHTML = '<h2>Nothing to show</h2><p style="padding:0 16px">The file has no purchase orders, delivery notes or invoices.</p>'; return; }
-  String(selected).startsWith('U:') ? renderUnlinked() : renderOrder();
+  result.orders.some((r) => r.po.number === selected) ? renderOrder() : renderUnlinked();
 }
 
 function docBox(title, items, empty) {
@@ -123,7 +127,7 @@ function renderOrder() {
     return '<tr><td>' + esc(l.description) + '<small>' + esc(l.sku || '') + '</small></td>' +
       '<td class="n">' + l.qty + '<small>' + money(l.unitPrice) + '</small></td>' +
       '<td class="n' + (codes.has('OVER_DELIVERED') ? ' odd' : '') + '">' + l.delivered + '</td>' +
-      '<td class="n' + (codes.has('OVER_INVOICED') ? ' bad' : '') + '">' + l.invoiced + '<small' + (codes.has('PRICE_OVER') ? ' style="color:var(--err);font-weight:600"' : '') + '>' + (prices || '&ndash;') + '</small></td>' +
+      '<td class="n' + (codes.has('OVER_INVOICED') ? ' bad' : '') + '">' + l.invoiced + '<small' + (codes.has('PRICE_OVER') ? ' style="color:var(--err);font-weight:600"' : '') + '>' + (prices ? '&times; ' + prices + ' EUR' : '&ndash;') + '</small></td>' +
       '<td class="n">' + money(l.invoicedAmount) + '</td><td class="n">' + money(l.payable) + '</td><td class="n' + (l.disputed ? ' bad' : '') + '">' + (l.disputed ? money(l.disputed) : '&ndash;') + '</td></tr>';
   }).join('');
   const all = r.findings.concat(...r.lines.map((l) => l.findings.map((f) => ({ ...f, message: l.description + ': ' + f.message }))));
@@ -132,14 +136,14 @@ function renderOrder() {
   const note = M.disputeNote(r);
   $('detail').innerHTML = '<h2>Order ' + esc(r.po.number) + '</h2><div class="head"><div><h3>' + esc(r.po.supplierName) + '</h3><div class="src">' + esc(r.po.supplierTaxId) + ' &middot; ordered ' + esc(r.po.date || '') + '</div></div><span class="sp"></span><span class="pill ' + r.status + '">' + LABEL[r.status] + '</span></div>' +
     '<div class="flow"><div class="doc"><b>Order</b><span>' + esc(r.po.number) + '</span><small>' + esc(r.po.date || '') + '</small></div>' + docBox('Delivery note', r.deliveries, 'None yet') + docBox('Invoice', r.invoices, 'None yet') + '</div>' +
-    '<table><thead><tr><th>Line</th><th class="n">Ordered</th><th class="n">Delivered</th><th class="n">Invoiced</th><th class="n">Invoiced EUR</th><th class="n">Payable EUR</th><th class="n">Disputed EUR</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+    '<table><thead><tr><th>Line</th><th class="n">Ordered</th><th class="n">Delivered</th><th class="n">Invoiced</th><th class="n">Invoiced EUR</th><th class="n">Approved EUR</th><th class="n">Disputed EUR</th></tr></thead><tbody>' + rows + '</tbody></table>' +
     (all.length ? '<ul class="find">' + all.map((f) => '<li class="' + f.level + '"><span class="pill ' + f.level + '">' + (f.level === 'error' ? 'Difference' : f.level === 'warn' ? 'Check' : 'Note') + '</span><span>' + esc(f.message) + '</span>' + (f.amount ? '<b>' + money(f.amount) + ' EUR</b>' : '') + '</li>').join('') + '</ul>' : '') +
-    '<div class="sums"><div><b>' + money(r.invoicedTotal) + '</b><span>invoiced</span></div><div><b style="color:var(--ok)">' + money(r.payable) + '</b><span>safe to pay</span></div><div><b' + (r.disputed ? ' style="color:var(--err)"' : '') + '>' + money(r.disputed) + '</b><span>to dispute</span></div><div><b>' + money(r.accrual) + '</b><span>received, not invoiced</span></div></div>' +
+    '<div class="sums"><div><b>' + money(r.invoicedTotal) + '</b><span>invoiced</span></div><div><b style="color:var(--ok)">' + money(r.payable) + '</b><span>approved</span></div><div><b' + (r.disputed ? ' style="color:var(--err)"' : '') + '>' + money(r.disputed) + '</b><span>to dispute</span></div><div><b>' + money(r.accrual) + '</b><span>received, not invoiced (to accrue)</span></div></div>' +
     (note ? '<div class="note"><div class="bar"><h4>Draft note to the supplier</h4><span class="sp"></span><button id="copy">Copy</button></div><textarea id="note" aria-label="Draft note to the supplier">' + esc(note) + '</textarea></div>' : '');
 }
 
 function renderUnlinked() {
-  const u = result.unlinked.find((x) => 'U:' + x.doc.number === selected);
+  const u = result.unlinked.find((x, i) => uid(x, i) === selected);
   $('detail').innerHTML = '<h2>' + (u.kind === 'invoice' ? 'Invoice ' : 'Delivery note ') + esc(u.doc.number) + '</h2><div class="head"><div><h3>' + esc(u.doc.supplierName || 'Unknown supplier') + '</h3><div class="src">' + esc(u.doc.supplierTaxId || '') + ' &middot; ' + esc(u.doc.date || '') + '</div></div><span class="sp"></span><span class="pill unlinked">No order found</span></div>' +
     '<table><thead><tr><th>Line</th><th class="n">Qty</th><th class="n">Unit price</th></tr></thead><tbody>' + (u.doc.lines || []).map((l) => '<tr><td>' + esc(l.description) + '</td><td class="n">' + esc(l.qty) + '</td><td class="n">' + (l.unitPrice != null ? money(l.unitPrice) : '&ndash;') + '</td></tr>').join('') + '</tbody></table>' +
     '<ul class="find"><li class="error"><span class="pill error">Difference</span><span>No purchase order matches this document by reference, or by supplier and lines. Someone has to confirm who ordered it before it is paid.</span>' + (u.amount ? '<b>' + money(u.amount) + ' EUR</b>' : '') + '</li></ul>';
@@ -159,12 +163,20 @@ function download(name, text) { const a = document.createElement('a'); a.href = 
 function fail(msg) { $('err').textContent = msg; $('err').hidden = !msg; }
 function validate(d) {
   if (!d || typeof d !== 'object') return 'The file is not a JSON object.';
+  const isNum = (v) => v !== null && v !== '' && typeof v !== 'boolean' && Number.isFinite(Number(v));
   for (const k of ['purchaseOrders', 'deliveryNotes', 'invoices']) {
     if (d[k] !== undefined && !Array.isArray(d[k])) return '"' + k + '" must be a list.';
+    const seen = new Set();
     for (const doc of d[k] || []) {
-      if (!doc || !doc.number) return 'Every entry in "' + k + '" needs a "number".';
+      if (!doc || typeof doc !== 'object' || doc.number == null || String(doc.number).trim() === '') return 'Every entry in "' + k + '" needs a "number".';
+      doc.number = String(doc.number); if (doc.poNumber != null) doc.poNumber = String(doc.poNumber);
+      if (k === 'purchaseOrders') { if (seen.has(doc.number)) return 'Order number ' + doc.number + ' appears twice.'; seen.add(doc.number); }
       if (!Array.isArray(doc.lines)) return k + ' ' + doc.number + ' needs a "lines" list.';
-      for (const l of doc.lines) if (!Number.isFinite(Number(l.qty)) || (k !== 'deliveryNotes' && !Number.isFinite(Number(l.unitPrice)))) return k + ' ' + doc.number + ': every line needs a numeric "qty"' + (k !== 'deliveryNotes' ? ' and "unitPrice".' : '.');
+      for (const l of doc.lines) {
+        if (!l || typeof l !== 'object' || !(l.description || l.sku)) return k + ' ' + doc.number + ': every line needs a "description" or a "sku".';
+        if (!isNum(l.qty) || (k !== 'deliveryNotes' && !isNum(l.unitPrice))) return k + ' ' + doc.number + ': every line needs a numeric "qty"' + (k !== 'deliveryNotes' ? ' and "unitPrice".' : '.');
+        l.qty = Number(l.qty); if (l.unitPrice != null) l.unitPrice = Number(l.unitPrice);
+      }
     }
   }
   if (!(d.purchaseOrders || []).length) return 'The file has no "purchaseOrders".';
@@ -172,7 +184,7 @@ function validate(d) {
 }
 
 document.addEventListener('click', (e) => {
-  const row = e.target.closest('.row'); if (row) { selected = row.dataset.id; render(); return; }
+  const row = e.target.closest('.row'); if (row) { selected = row.dataset.id; render(); document.querySelector('.row[aria-current="true"]')?.focus(); return; }
   if (e.target.id === 'export') download('differences.csv', toCsv());
   else if (e.target.id === 'sample') { data = SAMPLE; selected = null; fail(''); run(); }
   else if (e.target.id === 'copy') { const t = $('note'); t.select(); (navigator.clipboard ? navigator.clipboard.writeText(t.value) : Promise.reject()).then(() => { e.target.textContent = 'Copied'; }, () => { document.execCommand('copy'); e.target.textContent = 'Copied'; }); }
@@ -182,15 +194,15 @@ $('file').addEventListener('change', async (e) => {
   const f = e.target.files[0]; if (!f) return;
   try { const d = JSON.parse(await f.text()); const problem = validate(d); if (problem) { fail(problem); return; } data = d; selected = null; fail(''); run(); }
   catch (x) { fail('Could not read the file as JSON: ' + x.message); }
-  e.target.value = '';
+  finally { e.target.value = ''; }
 });
 run();
 const want = new URLSearchParams(location.search).get('po'); if (want && result.orders.some((r) => r.po.number === want)) { selected = want; render(); }
 if (location.hash === '#smoke' && location.protocol === 'file:') { // scripted run used by the smoke test
   const before = result.totals.disputed; $('tol').value = 10; $('tol').dispatchEvent(new Event('input'));
   const after = result.totals.disputed; document.querySelector('.row[data-id="PO-1002"]').click();
-  const hasNote = !!$('note') && $('note').value.includes('67.20'); document.querySelector('.row[data-id="U:SG-118"]').click();
-  const bad = validate({ purchaseOrders: [{ number: 'x' }] });
+  const hasNote = !!$('note') && $('note').value.includes('67.20'); [...document.querySelectorAll('.row')].pop().click();
+  const bad = validate({ purchaseOrders: [{ number: 'x' }] }) && validate({ purchaseOrders: [{ number: 1, lines: [null] }] }) && validate({ purchaseOrders: [{ number: 1, lines: [] }, { number: '1', lines: [] }] });
   document.title = 'SMOKE before=' + before + ' after=' + after + ' note=' + hasNote + ' unlinked=' + $('detail').textContent.includes('No purchase order matches') + ' csvRows=' + (toCsv().trim().split(String.fromCharCode(10)).length - 1) + ' validate=' + (bad !== '');
 }
 </script>

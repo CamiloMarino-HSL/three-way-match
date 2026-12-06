@@ -16,7 +16,7 @@ window.SAMPLE = {
       { sku: 'ACE-HID-46', description: 'Aceite hidraulico ISO 46 bidon 20 L', qty: 6, unitPrice: 58 },
       { sku: 'GRA-LIT', description: 'Grasa de litio cartucho 400 g', qty: 24, unitPrice: 3.1 }] },
     { number: 'PO-1006', date: '2026-11-27', supplierName: 'Tornillos del Valles SL', supplierTaxId: 'B00000018', lines: [
-      { sku: 'TUE-M8', description: 'Tuerca M8 DIN 934 (caja 500)', qty: 6, unitPrice: 11.2 }] }
+      { sku: 'TUE-M8', description: 'Tuerca M8 DIN 934 (caja 500)', qty: 8, unitPrice: 11.2 }] }
   ],
   deliveryNotes: [
     { number: 'ALB-7711', date: '2026-11-18', poNumber: 'PO-1001', supplierTaxId: 'B00000018', lines: [{ sku: 'TOR-M8-40', description: 'Tornillo M8x40', qty: 12 }, { sku: 'ARA-M8', description: 'Arandela M8', qty: 4 }] },
@@ -25,7 +25,7 @@ window.SAMPLE = {
     { number: 'PL-0098', date: '2026-11-24', poNumber: 'PO-1004', supplierTaxId: 'B00000042', lines: [{ sku: 'PAL-EUR', description: 'Palet europeo', qty: 100 }] },
     { number: 'PL-0104', date: '2026-12-01', poNumber: 'PO-1004', supplierTaxId: 'B00000042', lines: [{ sku: 'PAL-EUR', description: 'Palet europeo', qty: 50 }] },
     { number: 'LT-3302', date: '2026-11-28', poNumber: 'PO-1005', supplierTaxId: 'B00000059', lines: [{ sku: 'ACE-HID-46', description: 'Aceite hidraulico ISO 46', qty: 6 }, { sku: 'GRA-LIT', description: 'Grasa de litio', qty: 30 }] },
-    { number: 'ALB-7790', date: '2026-12-03', poNumber: 'PO-1006', supplierTaxId: 'B00000018', lines: [{ sku: 'TUE-M8', description: 'Tuerca M8', qty: 6 }] }
+    { number: 'ALB-7790', date: '2026-12-03', poNumber: 'PO-1006', supplierTaxId: 'B00000018', lines: [{ sku: 'TUE-M8', description: 'Tuerca M8', qty: 8 }] }
   ],
   invoices: [
     { number: 'F-2026-0412', date: '2026-11-26', poNumber: 'PO-1001', supplierTaxId: 'B00000018', lines: [{ sku: 'TOR-M8-40', description: 'Tornillo M8x40 DIN 933 (caja 200)', qty: 12, unitPrice: 18.4 }, { sku: 'ARA-M8', description: 'Arandela M8 DIN 125 (caja 500)', qty: 4, unitPrice: 9.75 }] },
