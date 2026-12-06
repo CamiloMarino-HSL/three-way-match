@@ -12,10 +12,12 @@ A supplier invoice should be paid for what was ordered, at the agreed price, and
 
 | Finding | Meaning | Effect |
 |---|---|---|
+| Invoice received twice | The same invoice number from the same supplier a second time | Hold; the second copy is disputed |
 | Over-invoiced | More units invoiced than delivered | Hold; the difference is disputed |
-| Price above order | Unit price above the order, beyond the tolerance | Hold; the difference is disputed |
+| Price above order | Unit price above the order, beyond the tolerance | Hold while the difference is disputed; a note once a credit note has cleared it |
 | Not ordered | An invoice line that is not on the order | Hold; the whole line is disputed |
-| No order found | An invoice that matches no order | Listed separately for manual review |
+| No order found | An invoice or delivery note that matches no order | Listed separately for manual review |
+| Delivered, not ordered | A delivery note line that is not on the order | Check before paying |
 | Over-delivered | More units delivered than ordered | Check before paying |
 | Partial delivery | Fewer units delivered than ordered so far | Note; the order stays open |
 | Not invoiced yet | Delivered but not invoiced | Note, with the amount to accrue |
@@ -24,18 +26,18 @@ For each order on hold it drafts a plain-text note to the supplier with the diff
 
 ## How documents are matched
 
-1. A delivery note or invoice is linked to its order by the order number it quotes, ignoring case, spaces and punctuation.
-2. If it quotes none, it is linked to the order with the same supplier tax ID that matches the most of the document's lines, provided at least half match and no other order fits equally well. The result says so. A document that quotes an order number we do not have is never guessed: it is listed for manual review.
-3. Lines are matched by SKU. Without a matching SKU they are matched by description, when the shared words are more than half of all distinct words in the two descriptions.
+1. A delivery note or invoice is linked to its order by the order number it quotes, ignoring case, spaces and punctuation. If the document names a different supplier than the order, it is not linked.
+2. If it quotes none, it is linked to the order with the same supplier tax ID that matches most of the document's lines, provided at least half match and no other order fits equally well. The result says so. A document that quotes an order number we do not have is never guessed: it is listed for manual review.
+3. Lines are matched by SKU. When either line has no SKU, they are matched by description, if the shared words are more than half of all distinct words in the two descriptions. Two different SKUs never match.
 4. Several delivery notes and several invoices for one order are added up.
 
-The rule for money is deliberately simple: we pay what was delivered, at no more than the agreed price. A price below the order is accepted and noted.
+The rule for money is deliberately simple: we pay what was delivered, at no more than the agreed price. A price below the order is accepted and noted. Units delivered beyond the order are flagged for checking but count as delivered.
 
 ## Try it
 
-Open the live demo, or clone the repository and open `index.html`. There is nothing to install and no build step. The sample has six orders: one that matches, one invoiced for 60 boxes that never arrived, one with a price increase, one delivered in two parts and invoiced without an order number, one with an extra charge and one waiting for its invoice. There is also an invoice that matches no order.
+Open the live demo, or clone the repository and open `index.html`. There is nothing to install and no build step. The sample has six orders: one that matches, one invoiced for 60 boxes that have not arrived, one with a price increase, one delivered in two parts and invoiced without an order number, one with an extra charge and more units delivered than ordered, and one waiting for its invoice. There is also an invoice that matches no order.
 
-Change the price tolerance to see which price differences are no longer flagged. "Load your JSON" reads a file with the same shape as `sample-data.js` (`purchaseOrders`, `deliveryNotes`, `invoices`). The file is read in the browser and is not uploaded.
+Change the price tolerance to see which price differences are no longer flagged. "Load your own data (JSON)" reads a file with the same shape as `sample-data.js` (`purchaseOrders`, `deliveryNotes`, `invoices`). The file is read in the browser and is not uploaded.
 
 ## Use the engine in your own pipeline
 
@@ -48,17 +50,20 @@ const result = reconcile({ purchaseOrders, deliveryNotes, invoices }, { priceTol
 for (const order of result.orders) {
   if (order.status === 'hold') console.log(disputeNote(order));
 }
-console.log(result.totals); // { invoiced, payable, disputed, accrual, unlinkedInvoices }
+console.log(result.totals); // { invoiced, payable (approved), disputed, accrual, unlinkedInvoices }
 ```
 
 ## Tests
 
-Open `test.html` in a browser: 38 checks on the engine and the sample data, ending with `0 failed of 38`. When opened from disk, `index.html#smoke` runs a scripted session and writes the result to the page title.
+Open `test.html` in a browser: 45 checks on the engine and the sample data, ending with `0 failed of 45`. When opened from disk, `index.html#smoke` runs a scripted session and writes the result to the page title.
 
 ## Limits
 
 - Amounts exclude VAT, which is not checked here; see [review-desk](https://github.com/CamiloMarino-HSL/review-desk) for checks on a single invoice.
 - It does not read PDFs or scans; it starts from line items already extracted.
+- A credit note is read as negative quantities at the invoiced price. A credit for an amount only, without quantities, is not understood.
+- One document line is assigned to one order line. If the same SKU is on an order twice, a delivery that covers both lines at once shows as over-delivered on the first.
+- Description matching is strict on purpose, because sizes differ by one word. Lines without a SKU that are heavily abbreviated will not match; SKUs are the reliable key.
 - Units of measure are not converted: 1 box and 200 pieces are different quantities.
 - The sample data is invented: suppliers, tax IDs, products and prices.
 

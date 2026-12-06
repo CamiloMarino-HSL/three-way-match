@@ -14,11 +14,11 @@ header h1{font-size:20px;margin:0;font-weight:700;letter-spacing:-.3px}
 header p{margin:0;color:#a9c3d6;font-size:14px}
 .sp{flex:1}
 button,.btn{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--ink);padding:8px 14px}
-button.primary{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
+button.primary{background:#1d6fa8;border-color:#1d6fa8;color:#fff;font-weight:600}
 header button,header .btn{background:transparent;border-color:#35566f;color:#fff}
 header label.tol{font-size:13px;color:#a9c3d6;display:flex;align-items:center;gap:8px}
 header input[type=number]{width:64px;font:inherit;padding:6px 8px;border-radius:8px;border:1px solid #35566f;background:#213d55;color:#fff}
-main{display:grid;grid-template-columns:350px 1fr;gap:18px;padding:18px 24px;max-width:1440px;margin:0 auto}
+main{display:grid;grid-template-columns:380px minmax(0,1fr);gap:18px;padding:18px 24px;max-width:1440px;margin:0 auto}
 .stats{grid-column:1/-1;display:flex;gap:12px;flex-wrap:wrap}
 .stat{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 16px;min-width:150px}
 .stat b{display:block;font-size:24px;line-height:1.1;font-variant-numeric:tabular-nums}
@@ -30,7 +30,7 @@ h2{font-size:13px;letter-spacing:1.5px;text-transform:uppercase;color:var(--mute
 .row[aria-current=true]{background:#eaf4fb}
 .row .t{flex:1;min-width:0}.row .t b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.row .t small{color:var(--mute)}
 .hex{width:30px;height:34px;flex:none;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);display:grid;place-items:center;color:#fff;font-weight:700;font-size:14px}
-.hex.hold{background:var(--err)}.hex.check{background:#d19a0a}.hex.pay,.hex.pay-open{background:var(--ok)}.hex.awaiting-invoice,.hex.open{background:#7b93a6}.hex.unlinked{background:var(--navy)}
+.hex.hold{background:var(--err)}.hex.check{background:var(--warn)}.hex.pay,.hex.pay-open{background:var(--ok)}.hex.awaiting-invoice,.hex.open{background:var(--mute)}.hex.unlinked{background:var(--navy)}
 .pill{display:inline-block;border-radius:99px;padding:2px 10px;font-size:12px;font-weight:600;white-space:nowrap}
 .pill.hold,.pill.error{background:var(--errbg);color:var(--err)}.pill.check,.pill.warn{background:var(--warnbg);color:var(--warn)}.pill.pay,.pill.pay-open{background:var(--okbg);color:var(--ok)}.pill.awaiting-invoice,.pill.open,.pill.info{background:var(--infobg);color:var(--info)}.pill.unlinked{background:#e3ebf2;color:var(--navy)}
 .detail{padding-bottom:16px}
@@ -56,31 +56,32 @@ td small{display:block;color:var(--mute)}
 .sums{display:flex;gap:22px;padding:14px 16px 0;flex-wrap:wrap}
 .sums div b{display:block;font-size:19px;font-variant-numeric:tabular-nums}.sums div span{color:var(--mute);font-size:13px}
 .note{margin:14px 16px 0}
-.note textarea{width:100%;min-height:210px;font:13px/1.5 Consolas,monospace;border:1px solid var(--line);border-radius:8px;padding:10px;color:var(--ink);background:#fbfcfe}
+.note textarea{width:100%;min-height:290px;font:13px/1.5 Consolas,monospace;border:1px solid var(--line);border-radius:8px;padding:10px;color:var(--ink);background:#fbfcfe}
 .note .bar{display:flex;gap:10px;align-items:center;margin-bottom:6px}
 .note h4{margin:0;font-size:13px;letter-spacing:1.2px;text-transform:uppercase;color:var(--mute)}
 footer{max-width:1440px;margin:0 auto;padding:0 24px 28px;color:var(--mute);font-size:13px}
-footer a{color:var(--blue)}
+footer a{color:var(--info)}
 .err{margin:0 24px;padding:10px 14px;background:var(--errbg);color:var(--err);border-radius:8px}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-label.btn:focus-within,button:focus-visible,.row:focus-visible{outline:3px solid var(--sky);outline-offset:1px}
-@media(max-width:900px){main{grid-template-columns:1fr}}
+label.btn:focus-within,button:focus-visible,.row:focus-visible{outline:3px solid var(--blue);outline-offset:1px}
+.tw{overflow-x:auto}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
 </style>
 </head>
 <body>
 <header>
   <svg viewBox="327 111 438 503" aria-hidden="true"><path fill="#fff" d="M338 238 545 118 757 240 757 485 550 606 550 581 735 473 735 253 545 144 361 251Z M335 248 357 261 357 473 541 581 541 606 335 486Z M469 273 508 273 508 344 582 344 582 273 621 273 621 502 697 457 707 463 582 537 582 381 508 381 508 453 469 453Z"/><path fill="#5fb4ee" d="M550 170 714 264 714 455 703 449 703 270 550 183Z"/></svg>
-  <div><h1>three-way-match</h1><p>Order, delivery note and invoice, reconciled before you pay</p></div>
+  <div><h1>three-way-match</h1><p>Check every supplier invoice against its order and delivery note before you pay</p></div>
   <span class="sp"></span>
   <label class="tol" for="tol">Price tolerance % <input id="tol" type="number" min="0" max="50" step="0.5" value="1"></label>
-  <label class="btn" for="file">Load your JSON<input id="file" type="file" accept="application/json,.json" class="vh"></label>
+  <label class="btn" for="file">Load your own data (JSON)<input id="file" type="file" accept="application/json,.json" class="vh"></label>
   <button id="sample">Sample data</button>
   <button class="primary" id="export">Export differences (CSV)</button>
 </header>
-<p class="err" id="err" hidden></p>
+<p class="err" id="err" role="alert" hidden></p>
 <main>
   <section class="stats" id="stats" aria-live="polite"></section>
-  <section class="card"><h2>Purchase orders</h2><div id="list"></div></section>
+  <section class="card"><h2>Orders and unmatched documents</h2><div id="list"></div></section>
   <section class="card detail" id="detail"></section>
 </main>
 <footer>Demo with synthetic data: suppliers, tax IDs, products and prices are invented. Amounts exclude VAT. Everything runs in your browser and nothing is uploaded. Built by <a href="https://github.com/CamiloMarino-HSL/three-way-match">Hive Systems Labs</a>, MIT license.</footer>
@@ -90,6 +91,8 @@ label.btn:focus-within,button:focus-visible,.row:focus-visible{outline:3px solid
 'use strict';
 const M = ThreeWayMatch, $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// Unit prices keep up to four decimals, so 0.0035 is not shown as 0.00.
+const price = (n) => Number(n).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
 const money = (n) => Number(n).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const LABEL = { hold: 'Hold payment', check: 'Check delivery', pay: 'Pay in full', 'pay-open': 'Pay, order still open', 'awaiting-invoice': 'Awaiting invoice', open: 'Nothing received', unlinked: 'No order found' };
 const MARK = { hold: '!', check: '?', pay: '✓', 'pay-open': '✓', 'awaiting-invoice': '…', open: '…', unlinked: '?' };
@@ -123,9 +126,9 @@ function renderOrder() {
   const r = result.orders.find((x) => x.po.number === selected);
   const rows = r.lines.map((l) => {
     const codes = new Set(l.findings.map((f) => f.code));
-    const prices = [...new Set(l.charges.map((c) => c.unitPrice.toFixed(2)))].join(' / ');
+    const prices = [...new Set(l.charges.map((c) => price(c.unitPrice)))].join(' / ');
     return '<tr><td>' + esc(l.description) + '<small>' + esc(l.sku || '') + '</small></td>' +
-      '<td class="n">' + l.qty + '<small>&times; ' + money(l.unitPrice) + ' EUR</small></td>' +
+      '<td class="n">' + l.qty + '<small>&times; ' + price(l.unitPrice) + ' EUR</small></td>' +
       '<td class="n' + (codes.has('OVER_DELIVERED') ? ' odd' : '') + '">' + l.delivered + '</td>' +
       '<td class="n' + (codes.has('OVER_INVOICED') ? ' bad' : '') + '">' + l.invoiced + '<small' + (codes.has('PRICE_OVER') ? ' style="color:var(--err);font-weight:600"' : '') + '>' + (prices ? '&times; ' + prices + ' EUR' : '&ndash;') + '</small></td>' +
       '<td class="n">' + money(l.invoicedAmount) + '</td><td class="n">' + money(l.payable) + '</td><td class="n' + (l.disputed ? ' bad' : '') + '">' + (l.disputed ? money(l.disputed) : '&ndash;') + '</td></tr>';
@@ -136,7 +139,7 @@ function renderOrder() {
   const note = M.disputeNote(r);
   $('detail').innerHTML = '<h2>Order ' + esc(r.po.number) + '</h2><div class="head"><div><h3>' + esc(r.po.supplierName) + '</h3><div class="src">' + esc(r.po.supplierTaxId) + ' &middot; ordered ' + esc(r.po.date || '') + '</div></div><span class="sp"></span><span class="pill ' + r.status + '">' + LABEL[r.status] + '</span></div>' +
     '<div class="flow"><div class="doc"><b>Order</b><span>' + esc(r.po.number) + '</span><small>' + esc(r.po.date || '') + '</small></div>' + docBox('Delivery note', r.deliveries, 'None yet') + docBox('Invoice', r.invoices, 'None yet') + '</div>' +
-    '<table><thead><tr><th>Line</th><th class="n">Ordered</th><th class="n">Delivered</th><th class="n">Invoiced</th><th class="n">Invoiced EUR</th><th class="n">Approved EUR</th><th class="n">Disputed EUR</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+    '<div class="tw"><table><thead><tr><th scope="col">Line</th><th scope="col" class="n">Ordered</th><th scope="col" class="n">Delivered</th><th scope="col" class="n">Invoiced</th><th scope="col" class="n">Invoiced EUR</th><th scope="col" class="n">Approved EUR</th><th scope="col" class="n">Disputed EUR</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
     (all.length ? '<ul class="find">' + all.map((f) => '<li class="' + f.level + '"><span class="pill ' + f.level + '">' + (f.level === 'error' ? 'Difference' : f.level === 'warn' ? 'Check' : 'Note') + '</span><span>' + esc(f.message) + '</span>' + (f.amount ? '<b>' + money(f.amount) + ' EUR</b>' : '') + '</li>').join('') + '</ul>' : '') +
     '<div class="sums"><div><b>' + money(r.invoicedTotal) + '</b><span>invoiced</span></div><div><b style="color:var(--ok)">' + money(r.payable) + '</b><span>approved</span></div><div><b' + (r.disputed ? ' style="color:var(--err)"' : '') + '>' + money(r.disputed) + '</b><span>to dispute</span></div><div><b>' + money(r.accrual) + '</b><span>received, not invoiced (to accrue)</span></div></div>' +
     (note ? '<div class="note"><div class="bar"><h4>Draft note to the supplier</h4><span class="sp"></span><button id="copy">Copy</button></div><textarea id="note" aria-label="Draft note to the supplier">' + esc(note) + '</textarea></div>' : '');
@@ -145,41 +148,48 @@ function renderOrder() {
 function renderUnlinked() {
   const u = result.unlinked.find((x, i) => uid(x, i) === selected);
   $('detail').innerHTML = '<h2>' + (u.kind === 'invoice' ? 'Invoice ' : 'Delivery note ') + esc(u.doc.number) + '</h2><div class="head"><div><h3>' + esc(u.doc.supplierName || 'Unknown supplier') + '</h3><div class="src">' + esc(u.doc.supplierTaxId || '') + ' &middot; ' + esc(u.doc.date || '') + '</div></div><span class="sp"></span><span class="pill unlinked">No order found</span></div>' +
-    '<table><thead><tr><th>Line</th><th class="n">Qty</th><th class="n">Unit price</th></tr></thead><tbody>' + (u.doc.lines || []).map((l) => '<tr><td>' + esc(l.description) + '</td><td class="n">' + esc(l.qty) + '</td><td class="n">' + (l.unitPrice != null ? money(l.unitPrice) : '&ndash;') + '</td></tr>').join('') + '</tbody></table>' +
+    '<div class="tw"><table><thead><tr><th scope="col">Line</th><th scope="col" class="n">Qty</th><th scope="col" class="n">Unit price</th></tr></thead><tbody>' + (u.doc.lines || []).map((l) => '<tr><td>' + esc(l.description) + '</td><td class="n">' + esc(l.qty) + '</td><td class="n">' + (l.unitPrice != null ? money(l.unitPrice) : '&ndash;') + '</td></tr>').join('') + '</tbody></table></div>' +
     '<ul class="find"><li class="error"><span class="pill error">Difference</span><span>No purchase order matches this document by reference, or by supplier and lines. Someone has to confirm who ordered it before it is paid.</span>' + (u.amount ? '<b>' + money(u.amount) + ' EUR</b>' : '') + '</li></ul>';
 }
 
 function toCsv() {
-  const cell = (v) => { if (typeof v === 'number') return v.toFixed(2).replace('.', ','); let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[";\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const cell = (v, i) => { if (i === 5 && typeof v === 'number') return v.toFixed(2).replace('.', ','); let s = String(v ?? ''); if (/^\s*[=+\-@]|^[\t\r]/.test(s)) s = "'" + s; return /[";\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   const rows = [['order', 'supplier', 'line', 'type', 'detail', 'disputedEUR']];
   result.orders.forEach((r) => {
     r.findings.filter((f) => f.level !== 'info').forEach((f) => rows.push([r.po.number, r.po.supplierName, '', f.code, f.message, f.amount ?? '']));
     r.lines.forEach((l) => l.findings.filter((f) => f.level !== 'info').forEach((f) => rows.push([r.po.number, r.po.supplierName, l.sku || l.description, f.code, f.message, f.amount ?? ''])));
   });
-  result.unlinked.forEach((u) => rows.push(['', u.doc.supplierName || u.doc.supplierTaxId || '', '', 'NO_ORDER', (u.kind === 'invoice' ? 'Invoice ' : 'Delivery note ') + u.doc.number + ' matches no order', u.amount || '']));
+  result.unlinked.forEach((u) => rows.push(['', u.doc.supplierName || u.doc.supplierTaxId || '', '', 'NO_ORDER', (u.kind === 'invoice' ? 'Invoice ' : 'Delivery note ') + u.doc.number + ' matches no order', u.kind === 'invoice' ? u.amount : '']));
   return '﻿' + rows.map((r) => r.map(cell).join(';')).join('\n') + '\n';
 }
 function download(name, text) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }
 function fail(msg) { $('err').textContent = msg; $('err').hidden = !msg; }
 function validate(d) {
   if (!d || typeof d !== 'object') return 'The file is not a JSON object.';
-  const isNum = (v) => v !== null && v !== '' && typeof v !== 'boolean' && Number.isFinite(Number(v));
+  // Numbers, or text that is a plain decimal number (a decimal comma is accepted).
+  const toNum = (v) => typeof v === 'number' ? v : typeof v === 'string' && /^\s*-?\d+([.,]\d+)?\s*$/.test(v) ? Number(v.trim().replace(',', '.')) : NaN;
+  const isNum = (v) => Number.isFinite(toNum(v));
+  const nkey = (s) => String(s).toUpperCase().replace(/[^A-Z0-9]/g, '');
   for (const k of ['purchaseOrders', 'deliveryNotes', 'invoices']) {
     if (d[k] !== undefined && !Array.isArray(d[k])) return '"' + k + '" must be a list.';
     const seen = new Set();
     for (const doc of d[k] || []) {
       if (!doc || typeof doc !== 'object' || doc.number == null || String(doc.number).trim() === '') return 'Every entry in "' + k + '" needs a "number".';
       doc.number = String(doc.number); if (doc.poNumber != null) doc.poNumber = String(doc.poNumber);
-      if (k === 'purchaseOrders') { if (seen.has(doc.number)) return 'Order number ' + doc.number + ' appears twice.'; seen.add(doc.number); }
+      if (doc.number.startsWith('#unlinked:')) return 'A document number cannot start with "#unlinked:".';
+      if (k === 'purchaseOrders') { if (seen.has(nkey(doc.number))) return 'Order number ' + doc.number + ' appears twice.'; seen.add(nkey(doc.number)); }
+      if (/[\u0000-\u001f]/.test(doc.number)) return 'Document numbers cannot contain control characters.';
+      for (const f of ['supplierName', 'supplierTaxId', 'date']) { if (doc[f] != null && typeof doc[f] === 'object') return k + ' ' + doc.number + ': "' + f + '" must be text.'; if (doc[f] != null) doc[f] = String(doc[f]); }
       if (!Array.isArray(doc.lines)) return k + ' ' + doc.number + ' needs a "lines" list.';
       for (const l of doc.lines) {
         if (!l || typeof l !== 'object' || !(l.description || l.sku)) return k + ' ' + doc.number + ': every line needs a "description" or a "sku".';
-        if (!isNum(l.qty) || (k !== 'deliveryNotes' && !isNum(l.unitPrice))) return k + ' ' + doc.number + ': every line needs a numeric "qty"' + (k !== 'deliveryNotes' ? ' and "unitPrice".' : '.');
-        l.qty = Number(l.qty); if (l.unitPrice != null) l.unitPrice = Number(l.unitPrice);
+        for (const f of ['description', 'sku']) { if (l[f] != null && typeof l[f] === 'object') return k + ' ' + doc.number + ': "' + f + '" must be text.'; if (l[f] != null) l[f] = String(l[f]); }
+        if (!isNum(l.qty) || (k !== 'deliveryNotes' ? !isNum(l.unitPrice) : l.unitPrice != null && !isNum(l.unitPrice))) return k + ' ' + doc.number + ': every line needs a numeric "qty"' + (k !== 'deliveryNotes' ? ' and "unitPrice".' : '.');
+        l.qty = toNum(l.qty); if (l.unitPrice != null) l.unitPrice = toNum(l.unitPrice);
       }
     }
   }
-  if (!(d.purchaseOrders || []).length) return 'The file has no "purchaseOrders".';
+  if (!['purchaseOrders', 'deliveryNotes', 'invoices'].some((k) => (d[k] || []).length)) return 'The file has no "purchaseOrders", "deliveryNotes" or "invoices".';
   return '';
 }
 
@@ -187,17 +197,19 @@ document.addEventListener('click', (e) => {
   const row = e.target.closest('.row'); if (row) { selected = row.dataset.id; render(); document.querySelector('.row[aria-current="true"]')?.focus(); return; }
   if (e.target.id === 'export') download('differences.csv', toCsv());
   else if (e.target.id === 'sample') { data = SAMPLE; selected = null; fail(''); run(); }
-  else if (e.target.id === 'copy') { const t = $('note'); t.select(); (navigator.clipboard ? navigator.clipboard.writeText(t.value) : Promise.reject()).then(() => { e.target.textContent = 'Copied'; }, () => { document.execCommand('copy'); e.target.textContent = 'Copied'; }); }
+  else if (e.target.id === 'copy') { const t = $('note'); t.select(); (navigator.clipboard ? navigator.clipboard.writeText(t.value) : Promise.reject()).then(() => { e.target.textContent = 'Copied'; }, () => { e.target.textContent = document.execCommand('copy') ? 'Copied' : 'Press Ctrl+C'; }); }
 });
 $('tol').addEventListener('input', run);
+// Show the tolerance that is really applied (0 to 50).
+$('tol').addEventListener('change', (e) => { e.target.value = Math.min(50, Math.max(0, Number(e.target.value) || 0)); run(); });
 $('file').addEventListener('change', async (e) => {
   const f = e.target.files[0]; if (!f) return;
-  try { const d = JSON.parse(await f.text()); const problem = validate(d); if (problem) { fail(problem); return; } data = d; selected = null; fail(''); run(); }
+  try { const d = JSON.parse(await f.text()); const problem = validate(d); if (problem) { fail(problem); return; } const old = data; data = d; selected = null; fail(''); try { run(); } catch (x) { data = old; selected = null; run(); fail('This file could not be reconciled: ' + x.message); } }
   catch (x) { fail('Could not read the file as JSON: ' + x.message); }
   finally { e.target.value = ''; }
 });
 run();
-const want = new URLSearchParams(location.search).get('po'); if (want && result.orders.some((r) => r.po.number === want)) { selected = want; render(); }
+const want = new URLSearchParams(location.search).get('po'); const wanted = want && result.orders.find((r) => r.po.number.toUpperCase() === want.toUpperCase()); if (wanted) { selected = wanted.po.number; render(); }
 if (location.hash === '#smoke' && location.protocol === 'file:') { // scripted run used by the smoke test
   const before = result.totals.disputed; $('tol').value = 10; $('tol').dispatchEvent(new Event('input'));
   const after = result.totals.disputed; document.querySelector('.row[data-id="PO-1002"]').click();

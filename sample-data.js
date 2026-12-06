@@ -1,7 +1,7 @@
 // Synthetic data: suppliers, tax IDs, products and prices are invented for the demo.
 window.SAMPLE = {
   purchaseOrders: [
-    { number: 'PO-1001', date: '2026-11-10', supplierName: 'Tornillos del Valles SL', supplierTaxId: 'B00000018', lines: [
+    { number: 'PO-1001', date: '2026-11-10', supplierName: 'Tornillos Valles SL', supplierTaxId: 'B00000018', lines: [
       { sku: 'TOR-M8-40', description: 'Tornillo M8x40 DIN 933 (caja 200)', qty: 12, unitPrice: 18.4 },
       { sku: 'ARA-M8', description: 'Arandela M8 DIN 125 (caja 500)', qty: 4, unitPrice: 9.75 }] },
     { number: 'PO-1002', date: '2026-11-12', supplierName: 'Embalajes Montseny SA', supplierTaxId: 'A00000026', lines: [
@@ -15,7 +15,7 @@ window.SAMPLE = {
     { number: 'PO-1005', date: '2026-11-20', supplierName: 'Lubricantes Ter SL', supplierTaxId: 'B00000059', lines: [
       { sku: 'ACE-HID-46', description: 'Aceite hidraulico ISO 46 bidon 20 L', qty: 6, unitPrice: 58 },
       { sku: 'GRA-LIT', description: 'Grasa de litio cartucho 400 g', qty: 24, unitPrice: 3.1 }] },
-    { number: 'PO-1006', date: '2026-11-27', supplierName: 'Tornillos del Valles SL', supplierTaxId: 'B00000018', lines: [
+    { number: 'PO-1006', date: '2026-11-27', supplierName: 'Tornillos Valles SL', supplierTaxId: 'B00000018', lines: [
       { sku: 'TUE-M8', description: 'Tuerca M8 DIN 934 (caja 500)', qty: 8, unitPrice: 11.2 }] }
   ],
   deliveryNotes: [

@@ -4,6 +4,8 @@
   'use strict';
   const round2 = (n) => { n = Number(n); return Math.sign(n) * Math.round((Math.abs(n) + Number.EPSILON) * 100) / 100; };
   const q6 = (n) => Math.round(Number(n) * 1e6) / 1e6; // quantities keep more decimals than money
+  // Unit prices are printed with 2 to 4 decimals, so 0.0035 does not become 0.00.
+  const up = (n) => { const s = String(+Number(n).toFixed(4)), d = (s.split('.')[1] || '').length; return d < 2 ? Number(n).toFixed(2) : s; };
   const key = (s) => String(s ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   // Words of a description, without accents. Single characters count only when they are digits (sizes).
   const tokens = (s) => new Set(String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').split(/[^a-z0-9]+/).filter((t) => t.length > 1 || /\d/.test(t)));
@@ -49,7 +51,9 @@
   function linkToOrder(doc, orders) {
     if (doc.poNumber != null && String(doc.poNumber).trim() !== '') {
       const k = key(doc.poNumber), po = orders.find((p) => key(p.number) === k);
-      return po ? { po, by: 'reference' } : null; // an order number we do not know is never guessed
+      // An order number we do not know is never guessed, and an order of another supplier is not accepted.
+      const same = po && (!doc.supplierTaxId || !po.supplierTaxId || key(po.supplierTaxId) === key(doc.supplierTaxId));
+      return same ? { po, by: 'reference' } : null;
     }
     let best = null, bestN = 0, tie = false;
     orders.filter((p) => doc.supplierTaxId && key(p.supplierTaxId) === key(doc.supplierTaxId)).forEach((p) => {
@@ -70,7 +74,7 @@
       invoicedTotal: 0, payable: 0, disputed: 0, accrual: 0
     }));
     const byOrder = new Map(results.map((r) => [r.po, r]));
-    const unlinked = [];
+    const unlinked = [], seenInvoices = new Set();
 
     for (const [kind, docs] of [['delivery', data.deliveryNotes || []], ['invoice', data.invoices || []]]) {
       for (const doc of docs) {
@@ -78,6 +82,17 @@
         if (!link) { unlinked.push({ kind, doc, amount: round2((doc.lines || []).reduce((a, l) => a + (Number(l.qty) || 0) * (Number(l.unitPrice) || 0), 0)) }); continue; }
         const r = byOrder.get(link.po);
         (kind === 'delivery' ? r.deliveries : r.invoices).push({ doc, linkedBy: link.by });
+        if (kind === 'invoice') {
+          // The same invoice number from the same supplier twice: the second copy is not paid.
+          const id = key(doc.supplierTaxId || link.po.supplierTaxId) + '|' + key(doc.number);
+          if (seenInvoices.has(id)) {
+            const amount = round2((doc.lines || []).reduce((a, l) => a + (Number(l.qty) || 0) * (Number(l.unitPrice) || 0), 0));
+            r.invoicedTotal = round2(r.invoicedTotal + amount); r.disputed = round2(r.disputed + amount);
+            r.findings.push({ code: 'DUPLICATE_INVOICE', level: 'error', amount, message: 'Invoice ' + doc.number + ' was received twice (' + amount.toFixed(2) + ' in the second copy)' });
+            continue;
+          }
+          seenInvoices.add(id);
+        }
         if (link.by === 'lines') r.findings.push({ code: 'LINKED_BY_LINES', level: 'info', message: (kind === 'delivery' ? 'Delivery note ' : 'Invoice ') + doc.number + ' quotes no order number: linked by supplier and matching lines' });
         for (const line of doc.lines || []) {
           const qty = Number(line.qty) || 0, price = Number(line.unitPrice) || 0;
@@ -87,7 +102,7 @@
             if (kind === 'invoice') {
               const amount = round2(qty * price);
               r.invoicedTotal = round2(r.invoicedTotal + amount); r.disputed = round2(r.disputed + amount);
-              r.findings.push({ code: 'NOT_ORDERED', level: 'error', amount, message: 'Invoice ' + doc.number + ' bills ' + what + ' (' + amount.toFixed(2) + '), which is not on the order' });
+              r.findings.push({ code: 'NOT_ORDERED', level: amount > 0 ? 'error' : 'info', amount, message: 'Invoice ' + doc.number + ' bills ' + what + ' (' + amount.toFixed(2) + '), which is not on the order' });
             } else r.findings.push({ code: 'DELIVERED_NOT_ORDERED', level: 'warn', message: 'Delivery note ' + doc.number + ' includes ' + what + ' x ' + qty + ', which is not on the order' });
             continue;
           }
@@ -110,11 +125,14 @@
         // We pay what was delivered, at no more than the agreed price. Each invoice line is taken in turn:
         // it uses up delivered quantity that earlier invoices have not used, and a credit note gives it back.
         const isOver = (c) => c.unitPrice - L.unitPrice > L.unitPrice * priceTol + 1e-9;
-        let room = L.delivered + qtyTol, pay = 0;
+        // A credit note first cancels quantity that was invoiced but never accepted for payment.
+        let room = L.delivered > 0 ? L.delivered + qtyTol : 0, pay = 0, unpaid = 0;
         for (const c of L.charges) {
-          const q = c.qty < 0 ? c.qty : Math.min(c.qty, Math.max(room, 0));
+          let q;
+          if (c.qty < 0) { const back = Math.min(-c.qty, unpaid); unpaid -= back; q = c.qty + back; }
+          else { q = Math.min(c.qty, Math.max(room, 0)); unpaid += c.qty - q; }
           room -= q;
-          pay += q * (isOver(c) ? L.unitPrice : c.unitPrice);
+          pay += round2(q * (isOver(c) ? L.unitPrice : c.unitPrice));
         }
         L.payable = round2(pay);
         L.disputed = round2(L.invoicedAmount - L.payable);
@@ -125,8 +143,8 @@
           const diff = c.unitPrice - L.unitPrice;
           const pct = L.unitPrice > 0 ? ' (+' + (diff / L.unitPrice * 100).toFixed(1) + '%)' : '';
           // A price above the order is a difference only while money is still disputed (not after a credit note).
-          if (isOver(c)) add('PRICE_OVER', L.disputed > 0 ? 'error' : 'info', 'Invoice ' + c.invoice + ' charges ' + c.unitPrice.toFixed(2) + ' per unit, the order says ' + L.unitPrice.toFixed(2) + pct);
-          else if (-diff > L.unitPrice * priceTol + 1e-9) add('PRICE_UNDER', 'info', 'Invoice ' + c.invoice + ' charges ' + c.unitPrice.toFixed(2) + ' per unit, below the ordered ' + L.unitPrice.toFixed(2));
+          if (isOver(c)) add('PRICE_OVER', L.disputed > 0 ? 'error' : 'info', 'Invoice ' + c.invoice + ' charges ' + up(c.unitPrice) + ' per unit, the order says ' + up(L.unitPrice) + pct);
+          else if (-diff > L.unitPrice * priceTol + 1e-9) add('PRICE_UNDER', 'info', 'Invoice ' + c.invoice + ' charges ' + up(c.unitPrice) + ' per unit, below the ordered ' + up(L.unitPrice));
         }
         // The disputed amount of a line is shown once, on its first difference.
         const f = L.findings.slice(first).find((x) => x.level === 'error'); if (f && L.disputed > 0) f.amount = L.disputed;
