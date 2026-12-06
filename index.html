@@ -146,7 +146,7 @@ function renderUnlinked() {
 }
 
 function toCsv() {
-  const cell = (v) => { let s = String(v ?? ''); if (/^[=+\-@]/.test(s) && Number.isNaN(Number(s))) s = "'" + s; return /[";\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const cell = (v) => { if (typeof v === 'number') return v.toFixed(2).replace('.', ','); let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[";\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   const rows = [['order', 'supplier', 'line', 'type', 'detail', 'disputedEUR']];
   result.orders.forEach((r) => {
     r.findings.filter((f) => f.level !== 'info').forEach((f) => rows.push([r.po.number, r.po.supplierName, '', f.code, f.message, f.amount ?? '']));
