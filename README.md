@@ -18,6 +18,8 @@ A supplier invoice should be paid for what was ordered, at the agreed price, and
 | Not ordered | An invoice line that is not on the order | Hold; the whole line is disputed |
 | No order found | An invoice or delivery note that matches no order | Listed separately for manual review |
 | Delivered, not ordered | A delivery note line that is not on the order | Check before paying |
+| Extra charge | An amount added to an order line with no quantity | Hold; the amount is disputed |
+| Price credit | A credit for an amount on an order line | Note; it reduces what is disputed |
 | Over-delivered | More units delivered than ordered | Check before paying |
 | Partial delivery | Fewer units delivered than ordered so far | Note; the order stays open |
 | Not invoiced yet | Delivered but not invoiced | Note, with the amount to accrue |
@@ -29,7 +31,14 @@ For each order on hold it drafts a plain-text note to the supplier with the diff
 1. A delivery note or invoice is linked to its order by the order number it quotes, ignoring case, spaces and punctuation. If the document names a different supplier than the order, it is not linked.
 2. If it quotes none, it is linked to the order with the same supplier tax ID that matches most of the document's lines, provided at least half match and no other order fits equally well. The result says so. A document that quotes an order number we do not have is never guessed: it is listed for manual review.
 3. Lines are matched by SKU. When either line has no SKU, they are matched by description, if the shared words are more than half of all distinct words in the two descriptions. Two different SKUs never match.
-4. Several delivery notes and several invoices for one order are added up.
+4. An abbreviated description also matches when every word of the shorter one is in the longer one, it has at least two words and only one order line fits ("Palet europeo" for "Palet europeo reutilizado 1200x800"). Two order lines that fit equally well are not guessed.
+5. Several delivery notes and several invoices for one order are added up. When the same SKU is on an order more than once, a delivery or invoice line is spread over those lines, filling each up to what it still has open.
+
+## Credit notes
+
+- A return is a line with negative quantity at the invoiced price: it cancels units, first those that were never accepted for payment.
+- A price correction is a line with an `amount` and no quantity (`{ "sku": "A", "amount": -20 }`), or negative units at a price no larger than the overcharge. It cancels what was disputed first, and any rest lowers what is paid. The invoiced units do not change.
+- An amount added to an order line with no quantity was not agreed, so it is disputed.
 
 The rule for money is deliberately simple: we pay what was delivered, at no more than the agreed price. A price below the order is accepted and noted. Units delivered beyond the order are flagged for checking but count as delivered.
 
@@ -55,15 +64,13 @@ console.log(result.totals); // { invoiced, payable (approved), disputed, accrual
 
 ## Tests
 
-Open `test.html` in a browser: 45 checks on the engine and the sample data, ending with `0 failed of 45`. When opened from disk, `index.html#smoke` runs a scripted session and writes the result to the page title.
+Open `test.html` in a browser: 56 checks on the engine and the sample data, ending with `0 failed of 56`. When opened from disk, `index.html#smoke` runs a scripted session and writes the result to the page title.
 
 ## Limits
 
 - Amounts exclude VAT, which is not checked here; see [review-desk](https://github.com/CamiloMarino-HSL/review-desk) for checks on a single invoice.
 - It does not read PDFs or scans; it starts from line items already extracted.
-- A credit note is read as negative quantities at the invoiced price. A credit for an amount only, without quantities, is not understood.
-- One document line is assigned to one order line. If the same SKU is on an order twice, a delivery that covers both lines at once shows as over-delivered on the first.
-- Description matching is strict on purpose, because sizes differ by one word. Lines without a SKU that are heavily abbreviated will not match; SKUs are the reliable key.
+- Description matching is strict on purpose, because sizes differ by one word. SKUs are the reliable key.
 - Units of measure are not converted: 1 box and 200 pieces are different quantities.
 - The sample data is invented: suppliers, tax IDs, products and prices.
 

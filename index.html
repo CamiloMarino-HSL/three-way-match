@@ -126,7 +126,7 @@ function renderOrder() {
   const r = result.orders.find((x) => x.po.number === selected);
   const rows = r.lines.map((l) => {
     const codes = new Set(l.findings.map((f) => f.code));
-    const prices = [...new Set(l.charges.map((c) => price(c.unitPrice)))].join(' / ');
+    const prices = [...new Set(l.charges.filter((c) => !c.amountOnly).map((c) => price(c.unitPrice)))].join(' / ');
     return '<tr><td>' + esc(l.description) + '<small>' + esc(l.sku || '') + '</small></td>' +
       '<td class="n">' + l.qty + '<small>&times; ' + price(l.unitPrice) + ' EUR</small></td>' +
       '<td class="n' + (codes.has('OVER_DELIVERED') ? ' odd' : '') + '">' + l.delivered + '</td>' +
@@ -184,6 +184,8 @@ function validate(d) {
       for (const l of doc.lines) {
         if (!l || typeof l !== 'object' || !(l.description || l.sku)) return k + ' ' + doc.number + ': every line needs a "description" or a "sku".';
         for (const f of ['description', 'sku']) { if (l[f] != null && typeof l[f] === 'object') return k + ' ' + doc.number + ': "' + f + '" must be text.'; if (l[f] != null) l[f] = String(l[f]); }
+        // An invoice line may be an amount with no quantity (a price credit or an extra charge).
+        if (k === 'invoices' && (l.qty == null || l.qty === '') && isNum(l.amount)) { l.amount = toNum(l.amount); continue; }
         if (!isNum(l.qty) || (k !== 'deliveryNotes' ? !isNum(l.unitPrice) : l.unitPrice != null && !isNum(l.unitPrice))) return k + ' ' + doc.number + ': every line needs a numeric "qty"' + (k !== 'deliveryNotes' ? ' and "unitPrice".' : '.');
         l.qty = toNum(l.qty); if (l.unitPrice != null) l.unitPrice = toNum(l.unitPrice);
       }
