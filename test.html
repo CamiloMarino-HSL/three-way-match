@@ -1,0 +1,35 @@
+<!doctype html><meta charset="utf-8"><title>three-way-match tests</title><pre id="out"></pre>
+<script src="match.js"></script><script src="sample-data.js"></script>
+<script>
+const M = ThreeWayMatch, out = [], t = (name, ok) => out.push((ok ? 'PASS ' : 'FAIL ') + name);
+const R = M.reconcile(SAMPLE), o = (n) => R.orders.find((r) => r.po.number === n);
+const has = (r, code) => r.findings.concat(...r.lines.map((l) => l.findings)).some((f) => f.code === code);
+t('similarity identical', M.similarity('Caja carton 60x40', 'caja cartón 60x40') === 1);
+t('similarity unrelated', M.similarity('Palet europeo', 'Aceite hidraulico') === 0);
+t('sku match ignores case and dashes', M.findLine([{ sku: 'TOR-M8-40', description: 'x' }], { sku: 'tor m8 40', description: 'y' }).by === 'sku');
+t('description fallback', M.findLine([{ sku: 'PAL-EUR', description: 'Palet europeo reutilizado 1200x800' }], { description: 'Palet europeo reutilizado' }).by === 'description');
+t('no match for unrelated line', M.findLine([{ sku: 'PAL-EUR', description: 'Palet europeo' }], { description: 'Gestion de residuos' }) === null);
+t('PO-1001 pay in full', o('PO-1001').status === 'pay' && o('PO-1001').payable === 259.8 && o('PO-1001').disputed === 0);
+t('PO-1002 over-invoiced', o('PO-1002').status === 'hold' && has(o('PO-1002'), 'OVER_INVOICED'));
+t('PO-1002 dispute is 60 boxes', o('PO-1002').disputed === 67.2 && o('PO-1002').payable === 406.8);
+t('PO-1003 price over', has(o('PO-1003'), 'PRICE_OVER') && o('PO-1003').disputed === 27.2);
+t('PO-1003 reference with a space still links', o('PO-1003').deliveries[0].linkedBy === 'reference');
+t('PO-1004 invoice linked by lines', o('PO-1004').invoices.length === 1 && o('PO-1004').invoices[0].linkedBy === 'lines');
+t('PO-1004 two deliveries add up', o('PO-1004').lines[0].delivered === 150);
+t('PO-1004 payable, order still open', o('PO-1004').status === 'pay-open' && o('PO-1004').payable === 975);
+t('PO-1005 not ordered line', has(o('PO-1005'), 'NOT_ORDERED') && o('PO-1005').status === 'hold');
+t('PO-1005 over-delivered', has(o('PO-1005'), 'OVER_DELIVERED'));
+t('PO-1005 dispute is only the extra line', o('PO-1005').disputed === 35 && o('PO-1005').payable === 441);
+t('PO-1006 awaiting invoice with accrual', o('PO-1006').status === 'awaiting-invoice' && o('PO-1006').accrual === 67.2);
+t('unlinked invoice', R.unlinked.length === 1 && R.unlinked[0].doc.number === 'SG-118' && R.unlinked[0].amount === 420);
+t('totals add up', M.round2(R.totals.payable + R.totals.disputed + R.totals.unlinkedInvoices) === R.totals.invoiced);
+t('totals disputed', R.totals.disputed === 129.4);
+const loose = M.reconcile(SAMPLE, { priceTolerancePct: 10 });
+t('tolerance 10% accepts the price', loose.orders.find((r) => r.po.number === 'PO-1003').status === 'pay');
+t('price below order is info only', M.reconcile({ purchaseOrders: [{ number: 'P', supplierTaxId: 'X', lines: [{ sku: 'A', description: 'a', qty: 1, unitPrice: 10 }] }], deliveryNotes: [{ number: 'D', poNumber: 'P', lines: [{ sku: 'A', qty: 1 }] }], invoices: [{ number: 'I', poNumber: 'P', lines: [{ sku: 'A', qty: 1, unitPrice: 9 }] }] }).orders[0].status === 'pay');
+t('invoice before delivery is held', M.reconcile({ purchaseOrders: [{ number: 'P', supplierTaxId: 'X', lines: [{ sku: 'A', description: 'a', qty: 2, unitPrice: 10 }] }], deliveryNotes: [], invoices: [{ number: 'I', poNumber: 'P', lines: [{ sku: 'A', qty: 2, unitPrice: 10 }] }] }).orders[0].disputed === 20);
+t('two invoices for the same delivery', M.reconcile({ purchaseOrders: [{ number: 'P', supplierTaxId: 'X', lines: [{ sku: 'A', description: 'a', qty: 2, unitPrice: 10 }] }], deliveryNotes: [{ number: 'D', poNumber: 'P', lines: [{ sku: 'A', qty: 2 }] }], invoices: [{ number: 'I1', poNumber: 'P', lines: [{ sku: 'A', qty: 2, unitPrice: 10 }] }, { number: 'I2', poNumber: 'P', lines: [{ sku: 'A', qty: 2, unitPrice: 10 }] }] }).orders[0].disputed === 20);
+t('dispute note mentions the amount', M.disputeNote(o('PO-1002')).includes('67.20') && M.disputeNote(o('PO-1001')) === '');
+t('empty input', M.reconcile({}).orders.length === 0);
+document.getElementById('out').textContent = out.join('\n') + '\n' + out.filter((x) => x.startsWith('FAIL')).length + ' failed of ' + out.length;
+</script>

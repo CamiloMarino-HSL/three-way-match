@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>three-way-match: order, delivery note and invoice, reconciled</title>
+<style>
+:root{--navy:#172e42;--blue:#288bd0;--sky:#5fb4ee;--ink:#1b2b38;--mute:#5b7183;--line:#dde6ee;--bg:#f4f7fa;--err:#c2410c;--errbg:#fff1e8;--warn:#a16207;--warnbg:#fff8db;--ok:#0f7a52;--okbg:#e5f6ee;--info:#1d5f8f;--infobg:#e8f3fb}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI",system-ui,Arial,sans-serif;color:var(--ink);background:var(--bg);font-size:15px}
+header{background:var(--navy);color:#fff;padding:14px 24px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+header svg{width:34px;height:39px;flex:none}
+header h1{font-size:20px;margin:0;font-weight:700;letter-spacing:-.3px}
+header p{margin:0;color:#a9c3d6;font-size:14px}
+.sp{flex:1}
+button,.btn{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--ink);padding:8px 14px}
+button.primary{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
+header button,header .btn{background:transparent;border-color:#35566f;color:#fff}
+header label.tol{font-size:13px;color:#a9c3d6;display:flex;align-items:center;gap:8px}
+header input[type=number]{width:64px;font:inherit;padding:6px 8px;border-radius:8px;border:1px solid #35566f;background:#213d55;color:#fff}
+main{display:grid;grid-template-columns:350px 1fr;gap:18px;padding:18px 24px;max-width:1440px;margin:0 auto}
+.stats{grid-column:1/-1;display:flex;gap:12px;flex-wrap:wrap}
+.stat{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 16px;min-width:150px}
+.stat b{display:block;font-size:24px;line-height:1.1;font-variant-numeric:tabular-nums}
+.stat span{color:var(--mute);font-size:13px}
+.stat.bad b{color:var(--err)}.stat.good b{color:var(--ok)}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px}
+h2{font-size:13px;letter-spacing:1.5px;text-transform:uppercase;color:var(--mute);margin:0;padding:14px 16px 8px}
+.row{display:flex;gap:12px;align-items:center;padding:11px 16px;border:0;border-top:1px solid var(--line);cursor:pointer;width:100%;border-radius:0;text-align:left;background:#fff}
+.row[aria-current=true]{background:#eaf4fb}
+.row .t{flex:1;min-width:0}.row .t b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.row .t small{color:var(--mute)}
+.hex{width:30px;height:34px;flex:none;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);display:grid;place-items:center;color:#fff;font-weight:700;font-size:14px}
+.hex.hold{background:var(--err)}.hex.check{background:#d19a0a}.hex.pay,.hex.pay-open{background:var(--ok)}.hex.awaiting-invoice,.hex.open{background:#7b93a6}.hex.unlinked{background:var(--navy)}
+.pill{display:inline-block;border-radius:99px;padding:2px 10px;font-size:12px;font-weight:600;white-space:nowrap}
+.pill.hold,.pill.error{background:var(--errbg);color:var(--err)}.pill.check,.pill.warn{background:var(--warnbg);color:var(--warn)}.pill.pay,.pill.pay-open{background:var(--okbg);color:var(--ok)}.pill.awaiting-invoice,.pill.open,.pill.info{background:var(--infobg);color:var(--info)}.pill.unlinked{background:#e3ebf2;color:var(--navy)}
+.detail{padding-bottom:16px}
+.head{display:flex;gap:12px;align-items:flex-start;padding:4px 16px 4px;flex-wrap:wrap}
+.head h3{margin:0;font-size:20px}.head .src{color:var(--mute);font-size:13px}
+.flow{display:flex;gap:0;align-items:stretch;padding:12px 16px 4px;flex-wrap:wrap}
+.doc{flex:1;min-width:170px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;position:relative;margin-right:26px;background:#fbfcfe}
+.doc:last-child{margin-right:0}
+.doc:not(:last-child)::after{content:"";position:absolute;right:-22px;top:50%;width:16px;height:2px;background:var(--sky)}
+.doc b{display:block;font-size:12px;letter-spacing:1.2px;text-transform:uppercase;color:var(--mute);font-weight:600}
+.doc span{display:block;font-weight:600}.doc small{color:var(--mute)}
+.doc.none{border-style:dashed;color:var(--mute)}
+table{width:calc(100% - 32px);margin:14px 16px 0;border-collapse:collapse;font-size:14px}
+th{text-align:left;color:var(--mute);font-weight:600;font-size:12px;padding:6px 8px;border-bottom:1px solid var(--line)}
+td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td.bad{background:var(--errbg);color:var(--err);font-weight:600}td.odd{background:var(--warnbg)}
+td small{display:block;color:var(--mute)}
+.find{margin:10px 16px 0;padding:0;list-style:none}
+.find li{padding:7px 10px;border-radius:8px;margin-top:6px;font-size:14px;display:flex;gap:10px;align-items:baseline}
+.find li.error{background:var(--errbg)}.find li.warn{background:var(--warnbg)}.find li.info{background:var(--infobg)}
+.find li b{margin-left:auto;white-space:nowrap;font-variant-numeric:tabular-nums}
+.sums{display:flex;gap:22px;padding:14px 16px 0;flex-wrap:wrap}
+.sums div b{display:block;font-size:19px;font-variant-numeric:tabular-nums}.sums div span{color:var(--mute);font-size:13px}
+.note{margin:14px 16px 0}
+.note textarea{width:100%;min-height:210px;font:13px/1.5 Consolas,monospace;border:1px solid var(--line);border-radius:8px;padding:10px;color:var(--ink);background:#fbfcfe}
+.note .bar{display:flex;gap:10px;align-items:center;margin-bottom:6px}
+.note h4{margin:0;font-size:13px;letter-spacing:1.2px;text-transform:uppercase;color:var(--mute)}
+footer{max-width:1440px;margin:0 auto;padding:0 24px 28px;color:var(--mute);font-size:13px}
+footer a{color:var(--blue)}
+.err{margin:0 24px;padding:10px 14px;background:var(--errbg);color:var(--err);border-radius:8px}
+@media(max-width:900px){main{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <svg viewBox="327 111 438 503" aria-hidden="true"><path fill="#fff" d="M338 238 545 118 757 240 757 485 550 606 550 581 735 473 735 253 545 144 361 251Z M335 248 357 261 357 473 541 581 541 606 335 486Z M469 273 508 273 508 344 582 344 582 273 621 273 621 502 697 457 707 463 582 537 582 381 508 381 508 453 469 453Z"/><path fill="#5fb4ee" d="M550 170 714 264 714 455 703 449 703 270 550 183Z"/></svg>
+  <div><h1>three-way-match</h1><p>Order, delivery note and invoice, reconciled before you pay</p></div>
+  <span class="sp"></span>
+  <label class="tol" for="tol">Price tolerance % <input id="tol" type="number" min="0" max="50" step="0.5" value="1"></label>
+  <label class="btn" for="file">Load your JSON<input id="file" type="file" accept="application/json,.json" hidden></label>
+  <button id="sample">Sample data</button>
+  <button class="primary" id="export">Export differences (CSV)</button>
+</header>
+<p class="err" id="err" hidden></p>
+<main>
+  <section class="stats" id="stats" aria-live="polite"></section>
+  <section class="card"><h2>Purchase orders</h2><div id="list"></div></section>
+  <section class="card detail" id="detail"></section>
+</main>
+<footer>Demo with synthetic data: suppliers, products and prices are invented. Amounts are net, before VAT. Everything runs in your browser and nothing is uploaded. Built by <a href="https://github.com/CamiloMarino-HSL/three-way-match">Hive Systems Labs</a>, MIT license.</footer>
+<script src="match.js"></script>
+<script src="sample-data.js"></script>
+<script>
+'use strict';
+const M = ThreeWayMatch, $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const money = (n) => Number(n).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const LABEL = { hold: 'Hold payment', check: 'Check delivery', pay: 'Pay in full', 'pay-open': 'Pay, order still open', 'awaiting-invoice': 'Awaiting invoice', open: 'Nothing received', unlinked: 'No order found' };
+const MARK = { hold: '!', check: '?', pay: '✓', 'pay-open': '✓', 'awaiting-invoice': '…', open: '…', unlinked: '?' };
+let data = SAMPLE, result, selected;
+
+function run() {
+  const tol = Math.max(0, Number($('tol').value) || 0);
+  result = M.reconcile(data, { priceTolerancePct: tol });
+  const ids = result.orders.map((r) => r.po.number).concat(result.unlinked.map((u) => 'U:' + u.doc.number));
+  if (!ids.includes(selected)) selected = (result.orders.find((r) => r.status === 'hold') || result.orders[0] || {}).po?.number ?? ids[0];
+  render();
+}
+
+function render() {
+  const T = result.totals, held = result.orders.filter((r) => r.status === 'hold').length;
+  $('stats').innerHTML = [[result.orders.length, 'orders checked', ''], [money(T.invoiced), 'EUR invoiced', ''], [money(T.payable), 'EUR safe to pay', 'good'], [money(T.disputed), 'EUR to dispute on ' + held + ' order(s)', T.disputed ? 'bad' : ''], [money(T.unlinkedInvoices), 'EUR invoiced with no order', T.unlinkedInvoices ? 'bad' : ''], [money(T.accrual), 'EUR received, not invoiced yet', '']]
+    .map(([b, s, c]) => '<div class="stat ' + c + '"><b>' + esc(b) + '</b><span>' + esc(s) + '</span></div>').join('');
+  $('list').innerHTML = result.orders.map((r) => '<button class="row" data-id="' + esc(r.po.number) + '" aria-current="' + (r.po.number === selected) + '"><span class="hex ' + r.status + '">' + MARK[r.status] + '</span><span class="t"><b>' + esc(r.po.supplierName) + '</b><small>' + esc(r.po.number) + (r.disputed ? ' &middot; ' + money(r.disputed) + ' EUR disputed' : '') + '</small></span><span class="pill ' + r.status + '">' + LABEL[r.status] + '</span></button>').join('') +
+    result.unlinked.map((u) => '<button class="row" data-id="' + esc('U:' + u.doc.number) + '" aria-current="' + ('U:' + u.doc.number === selected) + '"><span class="hex unlinked">?</span><span class="t"><b>' + esc(u.doc.supplierName || u.doc.supplierTaxId || 'Unknown supplier') + '</b><small>' + (u.kind === 'invoice' ? 'Invoice ' : 'Delivery note ') + esc(u.doc.number) + '</small></span><span class="pill unlinked">No order found</span></button>').join('');
+  if (!result.orders.length && !result.unlinked.length) { $('detail').innerHTML = '<h2>Nothing to show</h2><p style="padding:0 16px">The file has no purchase orders, delivery notes or invoices.</p>'; return; }
+  String(selected).startsWith('U:') ? renderUnlinked() : renderOrder();
+}
+
+function docBox(title, items, empty) {
+  return items.length ? items.map((i) => '<div class="doc"><b>' + title + '</b><span>' + esc(i.doc.number) + '</span><small>' + esc(i.doc.date || '') + (i.linkedBy === 'lines' ? ' &middot; linked by lines' : '') + '</small></div>').join('') : '<div class="doc none"><b>' + title + '</b><span>' + empty + '</span></div>';
+}
+
+function renderOrder() {
+  const r = result.orders.find((x) => x.po.number === selected);
+  const rows = r.lines.map((l) => {
+    const codes = new Set(l.findings.map((f) => f.code));
+    const prices = [...new Set(l.charges.map((c) => c.unitPrice.toFixed(2)))].join(' / ');
+    return '<tr><td>' + esc(l.description) + '<small>' + esc(l.sku || '') + '</small></td>' +
+      '<td class="n">' + l.qty + '<small>' + money(l.unitPrice) + '</small></td>' +
+      '<td class="n' + (codes.has('OVER_DELIVERED') ? ' odd' : '') + '">' + l.delivered + '</td>' +
+      '<td class="n' + (codes.has('OVER_INVOICED') ? ' bad' : '') + '">' + l.invoiced + '<small' + (codes.has('PRICE_OVER') ? ' style="color:var(--err);font-weight:600"' : '') + '>' + (prices || '&ndash;') + '</small></td>' +
+      '<td class="n">' + money(l.invoicedAmount) + '</td><td class="n">' + money(l.payable) + '</td><td class="n' + (l.disputed ? ' bad' : '') + '">' + (l.disputed ? money(l.disputed) : '&ndash;') + '</td></tr>';
+  }).join('');
+  const all = r.findings.concat(...r.lines.map((l) => l.findings.map((f) => ({ ...f, message: l.description + ': ' + f.message }))));
+  const order = { error: 0, warn: 1, info: 2 };
+  all.sort((a, b) => order[a.level] - order[b.level]);
+  const note = M.disputeNote(r);
+  $('detail').innerHTML = '<h2>Order ' + esc(r.po.number) + '</h2><div class="head"><div><h3>' + esc(r.po.supplierName) + '</h3><div class="src">' + esc(r.po.supplierTaxId) + ' &middot; ordered ' + esc(r.po.date || '') + '</div></div><span class="sp"></span><span class="pill ' + r.status + '">' + LABEL[r.status] + '</span></div>' +
+    '<div class="flow"><div class="doc"><b>Order</b><span>' + esc(r.po.number) + '</span><small>' + esc(r.po.date || '') + '</small></div>' + docBox('Delivery note', r.deliveries, 'None yet') + docBox('Invoice', r.invoices, 'None yet') + '</div>' +
+    '<table><thead><tr><th>Line</th><th class="n">Ordered</th><th class="n">Delivered</th><th class="n">Invoiced</th><th class="n">Invoiced EUR</th><th class="n">Payable EUR</th><th class="n">Disputed EUR</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+    (all.length ? '<ul class="find">' + all.map((f) => '<li class="' + f.level + '"><span class="pill ' + f.level + '">' + (f.level === 'error' ? 'Difference' : f.level === 'warn' ? 'Check' : 'Note') + '</span><span>' + esc(f.message) + '</span>' + (f.amount ? '<b>' + money(f.amount) + ' EUR</b>' : '') + '</li>').join('') + '</ul>' : '') +
+    '<div class="sums"><div><b>' + money(r.invoicedTotal) + '</b><span>invoiced</span></div><div><b style="color:var(--ok)">' + money(r.payable) + '</b><span>safe to pay</span></div><div><b' + (r.disputed ? ' style="color:var(--err)"' : '') + '>' + money(r.disputed) + '</b><span>to dispute</span></div><div><b>' + money(r.accrual) + '</b><span>received, not invoiced</span></div></div>' +
+    (note ? '<div class="note"><div class="bar"><h4>Draft note to the supplier</h4><span class="sp"></span><button id="copy">Copy</button></div><textarea id="note" aria-label="Draft note to the supplier">' + esc(note) + '</textarea></div>' : '');
+}
+
+function renderUnlinked() {
+  const u = result.unlinked.find((x) => 'U:' + x.doc.number === selected);
+  $('detail').innerHTML = '<h2>' + (u.kind === 'invoice' ? 'Invoice ' : 'Delivery note ') + esc(u.doc.number) + '</h2><div class="head"><div><h3>' + esc(u.doc.supplierName || 'Unknown supplier') + '</h3><div class="src">' + esc(u.doc.supplierTaxId || '') + ' &middot; ' + esc(u.doc.date || '') + '</div></div><span class="sp"></span><span class="pill unlinked">No order found</span></div>' +
+    '<table><thead><tr><th>Line</th><th class="n">Qty</th><th class="n">Unit price</th></tr></thead><tbody>' + (u.doc.lines || []).map((l) => '<tr><td>' + esc(l.description) + '</td><td class="n">' + esc(l.qty) + '</td><td class="n">' + (l.unitPrice != null ? money(l.unitPrice) : '&ndash;') + '</td></tr>').join('') + '</tbody></table>' +
+    '<ul class="find"><li class="error"><span class="pill error">Difference</span><span>No purchase order matches this document by reference, or by supplier and lines. Someone has to confirm who ordered it before it is paid.</span>' + (u.amount ? '<b>' + money(u.amount) + ' EUR</b>' : '') + '</li></ul>';
+}
+
+function toCsv() {
+  const cell = (v) => { let s = String(v ?? ''); if (/^[=+\-@]/.test(s) && Number.isNaN(Number(s))) s = "'" + s; return /[";\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const rows = [['order', 'supplier', 'line', 'type', 'detail', 'disputedEUR']];
+  result.orders.forEach((r) => {
+    r.findings.filter((f) => f.level !== 'info').forEach((f) => rows.push([r.po.number, r.po.supplierName, '', f.code, f.message, f.amount ?? '']));
+    r.lines.forEach((l) => l.findings.filter((f) => f.level !== 'info').forEach((f) => rows.push([r.po.number, r.po.supplierName, l.sku || l.description, f.code, f.message, f.amount ?? ''])));
+  });
+  result.unlinked.forEach((u) => rows.push(['', u.doc.supplierName || u.doc.supplierTaxId || '', '', 'NO_ORDER', (u.kind === 'invoice' ? 'Invoice ' : 'Delivery note ') + u.doc.number + ' matches no order', u.amount || '']));
+  return '﻿' + rows.map((r) => r.map(cell).join(';')).join('\n') + '\n';
+}
+function download(name, text) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }
+function fail(msg) { $('err').textContent = msg; $('err').hidden = !msg; }
+function validate(d) {
+  if (!d || typeof d !== 'object') return 'The file is not a JSON object.';
+  for (const k of ['purchaseOrders', 'deliveryNotes', 'invoices']) {
+    if (d[k] !== undefined && !Array.isArray(d[k])) return '"' + k + '" must be a list.';
+    for (const doc of d[k] || []) {
+      if (!doc || !doc.number) return 'Every entry in "' + k + '" needs a "number".';
+      if (!Array.isArray(doc.lines)) return k + ' ' + doc.number + ' needs a "lines" list.';
+      for (const l of doc.lines) if (!Number.isFinite(Number(l.qty)) || (k !== 'deliveryNotes' && !Number.isFinite(Number(l.unitPrice)))) return k + ' ' + doc.number + ': every line needs a numeric "qty"' + (k !== 'deliveryNotes' ? ' and "unitPrice".' : '.');
+    }
+  }
+  if (!(d.purchaseOrders || []).length) return 'The file has no "purchaseOrders".';
+  return '';
+}
+
+document.addEventListener('click', (e) => {
+  const row = e.target.closest('.row'); if (row) { selected = row.dataset.id; render(); return; }
+  if (e.target.id === 'export') download('differences.csv', toCsv());
+  else if (e.target.id === 'sample') { data = SAMPLE; selected = null; fail(''); run(); }
+  else if (e.target.id === 'copy') { const t = $('note'); t.select(); (navigator.clipboard ? navigator.clipboard.writeText(t.value) : Promise.reject()).then(() => { e.target.textContent = 'Copied'; }, () => { document.execCommand('copy'); e.target.textContent = 'Copied'; }); }
+});
+$('tol').addEventListener('input', run);
+$('file').addEventListener('change', async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  try { const d = JSON.parse(await f.text()); const problem = validate(d); if (problem) { fail(problem); return; } data = d; selected = null; fail(''); run(); }
+  catch (x) { fail('Could not read the file as JSON: ' + x.message); }
+  e.target.value = '';
+});
+run();
+const want = new URLSearchParams(location.search).get('po'); if (want && result.orders.some((r) => r.po.number === want)) { selected = want; render(); }
+if (location.hash === '#smoke' && location.protocol === 'file:') { // scripted run used by the smoke test
+  const before = result.totals.disputed; $('tol').value = 10; $('tol').dispatchEvent(new Event('input'));
+  const after = result.totals.disputed; document.querySelector('.row[data-id="PO-1002"]').click();
+  const hasNote = !!$('note') && $('note').value.includes('67.20'); document.querySelector('.row[data-id="U:SG-118"]').click();
+  const bad = validate({ purchaseOrders: [{ number: 'x' }] });
+  document.title = 'SMOKE before=' + before + ' after=' + after + ' note=' + hasNote + ' unlinked=' + $('detail').textContent.includes('No purchase order matches') + ' csvRows=' + (toCsv().trim().split(String.fromCharCode(10)).length - 1) + ' validate=' + (bad !== '');
+}
+</script>
+</body>
+</html>
