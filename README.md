@@ -2,7 +2,7 @@
 
 Order, delivery note and invoice, reconciled before you pay.
 
-**Live demo:** https://camilomarino-hsl.github.io/three-way-match/
+**Live demo:** https://hive-systems-labs.github.io/three-way-match/
 
 ![three-way-match screenshot](docs/screenshot.png)
 
@@ -68,7 +68,7 @@ Open `test.html` in a browser: 56 checks on the engine and the sample data, endi
 
 ## Limits
 
-- Amounts exclude VAT, which is not checked here; see [review-desk](https://github.com/CamiloMarino-HSL/review-desk) for checks on a single invoice.
+- Amounts exclude VAT, which is not checked here; see [review-desk](https://github.com/hive-systems-labs/review-desk) for checks on a single invoice.
 - It does not read PDFs or scans; it starts from line items already extracted.
 - Description matching is strict on purpose, because sizes differ by one word. SKUs are the reliable key.
 - Units of measure are not converted: 1 box and 200 pieces are different quantities.
@@ -78,4 +78,4 @@ Works in current Chrome, Edge, Firefox and Safari.
 
 ## License
 
-MIT. Built at [Hive Systems Labs](https://github.com/CamiloMarino-HSL) by Bryan Frías and Camilo Mariño.
+MIT. Built at [Hive Systems Labs](https://github.com/hive-systems-labs) by Bryan Frías and Camilo Mariño.
