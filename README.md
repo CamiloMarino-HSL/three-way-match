@@ -76,6 +76,10 @@ Open `test.html` in a browser: 56 checks on the engine and the sample data, endi
 
 Works in current Chrome, Edge, Firefox and Safari.
 
+## Need this on your own documents?
+
+This repository is a demo with synthetic data. Hive Systems Labs builds the production version: connected to your ERP, with your rules and your review steps. [Get in touch](https://hivesystemslabs.com/#contacto) or write to hello@hivesystemslabs.com.
+
 ## License
 
 MIT. Built at [Hive Systems Labs](https://github.com/hive-systems-labs).
