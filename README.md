@@ -78,4 +78,4 @@ Works in current Chrome, Edge, Firefox and Safari.
 
 ## License
 
-MIT. Built at [Hive Systems Labs](https://github.com/hive-systems-labs) by Bryan Frías and Camilo Mariño.
+MIT. Built at [Hive Systems Labs](https://github.com/hive-systems-labs).
